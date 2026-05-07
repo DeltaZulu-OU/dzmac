@@ -9,10 +9,10 @@ namespace Dzmac.Core.Presets
         private const uint SHCNE_ASSOCCHANGED = 0x08000000;
         private const uint SHCNF_IDLIST = 0x0000;
         private const string ExtensionKeyPath = @"Software\Classes\.tpf";
-        private const string ClassKeyPath = @"Software\Classes\DZMAC.TpfPreset";
-        private const string OpenCommandKeyPath = @"Software\Classes\DZMAC.TpfPreset\shell\open\command";
-        private const string DefaultIconKeyPath = @"Software\Classes\DZMAC.TpfPreset\DefaultIcon";
-        private const string ClassName = "DZMAC.TpfPreset";
+        private const string ClassKeyPath = @"Software\Classes\dzmac.TpfPreset";
+        private const string OpenCommandKeyPath = @"Software\Classes\dzmac.TpfPreset\shell\open\command";
+        private const string DefaultIconKeyPath = @"Software\Classes\dzmac.TpfPreset\DefaultIcon";
+        private const string ClassName = "dzmac.TpfPreset";
 
         public static string BuildOpenCommand(string executablePath)
         {

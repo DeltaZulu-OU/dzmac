@@ -3,11 +3,11 @@
     internal static class CommandLineHelpContent
     {
         private const string HelpText =
-@"DZMAC Command Line
+@"dzmac Command Line
 
 Visit https://github.com/DeltaZulu-OU/dzmac/ for more information and usage examples.
 
-Usage: DZMAC -n network_connection_name [options]
+Usage: dzmac -n network_connection_name [options]
 
 OPTIONS:
 

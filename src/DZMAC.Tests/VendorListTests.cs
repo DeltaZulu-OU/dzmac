@@ -580,7 +580,7 @@ namespace Dzmac.Tests
 
             using var vendorList = new VendorList(dbPath);
 
-            Assert.ThrowsException<DZMACException>(() => vendorList.GetRandom());
+            Assert.ThrowsException<dzmacException>(() => vendorList.GetRandom());
         }
 
         [TestMethod]

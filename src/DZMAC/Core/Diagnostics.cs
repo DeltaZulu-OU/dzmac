@@ -11,7 +11,7 @@ namespace Dzmac.Core
     internal static class Diagnostics
     {
         private const string EventLogName = "Application";
-        private const string EventLogSource = "DZMAC";
+        private const string EventLogSource = "dzmac";
         private const int PendingQueueLimit = 512;
         private const int EventLogInitRetryDelaySeconds = 30;
 

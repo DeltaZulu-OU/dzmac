@@ -133,8 +133,8 @@ namespace Dzmac.Forms
             try
             {
                 TpfFileAssociationService.AssociateWithCurrentUser(executablePath);
-                MainStatusBar!.Text = "Associated .tpf files with DZMAC for current user.";
-                _ = MessageBox.Show("Successfully associated .tpf files with DZMAC.", Resources.Success_Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MainStatusBar!.Text = "Associated .tpf files with dzmac for current user.";
+                _ = MessageBox.Show("Successfully associated .tpf files with dzmac.", Resources.Success_Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
@@ -383,7 +383,7 @@ namespace Dzmac.Forms
             dialog.Title = Resources.ExportTextReport_Title;
             dialog.Filter = Resources.ExportFileFilter;
             dialog.DefaultExt = "txt";
-            dialog.FileName = $"DZMAC-Text-Report-{DateTime.Now:yyyyMMdd-HHmmss}.txt";
+            dialog.FileName = $"dzmac-Text-Report-{DateTime.Now:yyyyMMdd-HHmmss}.txt";
 
             if (dialog.ShowDialog(this) != DialogResult.OK)
             {
@@ -636,7 +636,7 @@ namespace Dzmac.Forms
             {
                 randomVendor = _vm.GetRandom();
             }
-            catch (DZMACException ex)
+            catch (dzmacException ex)
             {
                 _ = MessageBox.Show(ex.Message, Resources.VendorListUnavailable_Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;

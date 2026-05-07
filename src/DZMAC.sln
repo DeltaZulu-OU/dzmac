@@ -3,9 +3,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.8.34330.188
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DZMAC.Tests", "DZMAC.Tests\DZMAC.Tests.csproj", "{B4136349-A1E2-4DB3-8618-CB8D55639ECC}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "dzmac.Tests", "dzmac.Tests\dzmac.Tests.csproj", "{B4136349-A1E2-4DB3-8618-CB8D55639ECC}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DZMAC", "DZMAC\DZMAC.csproj", "{9A3B73F1-4B81-4864-AC91-FAD1474031A2}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "dzmac", "dzmac\dzmac.csproj", "{9A3B73F1-4B81-4864-AC91-FAD1474031A2}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ObjectListView2022", "ObjectListView\src\ObjectListView2022\ObjectListView2022.csproj", "{E57DCE88-1C5F-7BD4-01A2-E4A088395A7E}"
 EndProject

@@ -43,7 +43,7 @@ namespace Dzmac.Forms
             this.MinimumSize = new System.Drawing.Size(700, 500);
             this.Name = "CommandLineParametersHelpForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-            this.Text = "Command Line Parameters Help - DZMAC";
+            this.Text = "Command Line Parameters Help - dzmac";
             this.ResumeLayout(false);
             this.PerformLayout();
         }

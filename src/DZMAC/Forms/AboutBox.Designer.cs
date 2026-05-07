@@ -88,7 +88,7 @@ namespace Dzmac.Forms
             this.ProductNameLabel.Name = "ProductNameLabel";
             this.ProductNameLabel.Size = new System.Drawing.Size(66, 18);
             this.ProductNameLabel.TabIndex = 1;
-            this.ProductNameLabel.Text = "DZMAC";
+            this.ProductNameLabel.Text = "dzmac";
             // 
             // VersionLabel
             // 

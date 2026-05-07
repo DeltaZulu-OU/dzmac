@@ -155,9 +155,9 @@ Are you sure?</value>
     <value>Failed to export text report.</value>
   </data>
   <data name="TpfAssociationApprovalMessage" xml:space="preserve">
-    <value>Associate .tpf preset files with DZMAC for the current Windows user.
+    <value>Associate .tpf preset files with dzmac for the current Windows user.
 
-After association, double-clicking a .tpf file will open it in DZMAC.</value>
+After association, double-clicking a .tpf file will open it in dzmac.</value>
   </data>
 
   <!-- Dialog titles -->

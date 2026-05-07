@@ -16,7 +16,7 @@ namespace Dzmac.Core.Reporting
             }
 
             var report = new StringBuilder();
-            report.AppendLine($"DZMAC MAC Address Changer v{productVersion}");
+            report.AppendLine($"dzmac MAC Address Changer v{productVersion}");
             report.AppendLine("===================================================");
             report.AppendLine();
             report.AppendLine($"Date: {generatedAt.ToString("dddd, MMMM d, yyyy  HH:mm:ss", CultureInfo.InvariantCulture)}");

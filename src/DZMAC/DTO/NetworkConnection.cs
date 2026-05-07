@@ -8,7 +8,7 @@ using Dzmac.Core;
 namespace Dzmac.DTO
 {
     /// <summary>
-    ///     A DTO for DZMAC datagrid which includes all adapter information.
+    ///     A DTO for dzmac datagrid which includes all adapter information.
     /// </summary>
     [DebuggerDisplay("{" + nameof(GetDebuggerDisplay) + "(),nq}")]
     internal class NetworkConnection : IDisposable

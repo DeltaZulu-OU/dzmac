@@ -26,14 +26,14 @@ namespace Dzmac.Core
         public const string AdminOperationTimeoutSeconds = "Dzmac.AdminOperationTimeoutSeconds";
         public const string AdminOperationRetryCount = "Dzmac.AdminOperationRetryCount";
 
-        public const string LegacyVerboseDiagnostics = "DZMACLib.VerboseDiagnostics";
-        public const string LegacyOuiCachePath = "DZMACLib.OuiCachePath";
-        public const string LegacyOuiEndpoint = "DZMACLib.OuiEndpoint";
-        public const string LegacyOuiIntegrityManifestEndpoint = "DZMACLib.OuiIntegrityManifestEndpoint";
-        public const string LegacyOuiDownloadTimeoutSeconds = "DZMACLib.OuiDownloadTimeoutSeconds";
-        public const string LegacyOuiDownloadRetryCount = "DZMACLib.OuiDownloadRetryCount";
-        public const string LegacyAdminOperationTimeoutSeconds = "DZMACLib.AdminOperationTimeoutSeconds";
-        public const string LegacyAdminOperationRetryCount = "DZMACLib.AdminOperationRetryCount";
+        public const string LegacyVerboseDiagnostics = "dzmacLib.VerboseDiagnostics";
+        public const string LegacyOuiCachePath = "dzmacLib.OuiCachePath";
+        public const string LegacyOuiEndpoint = "dzmacLib.OuiEndpoint";
+        public const string LegacyOuiIntegrityManifestEndpoint = "dzmacLib.OuiIntegrityManifestEndpoint";
+        public const string LegacyOuiDownloadTimeoutSeconds = "dzmacLib.OuiDownloadTimeoutSeconds";
+        public const string LegacyOuiDownloadRetryCount = "dzmacLib.OuiDownloadRetryCount";
+        public const string LegacyAdminOperationTimeoutSeconds = "dzmacLib.AdminOperationTimeoutSeconds";
+        public const string LegacyAdminOperationRetryCount = "dzmacLib.AdminOperationRetryCount";
     }
 
     internal sealed class ConfigReader : IAppSettings
@@ -166,7 +166,7 @@ namespace Dzmac.Core
         {
             if (!_definitions.TryGetValue(key, out var definition))
             {
-                throw new DZMACException($"Unknown application setting key: {key}");
+                throw new dzmacException($"Unknown application setting key: {key}");
             }
 
             return definition;

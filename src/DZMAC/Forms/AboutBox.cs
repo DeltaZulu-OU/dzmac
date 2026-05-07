@@ -50,11 +50,11 @@ namespace Dzmac.Forms
                 var attributes = Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(AssemblyProductAttribute), false);
                 if (attributes.Length == 0)
                 {
-                    return "DZMAC";
+                    return "dzmac";
                 }
 
                 var product = ((AssemblyProductAttribute)attributes[0]).Product;
-                return string.IsNullOrWhiteSpace(product) ? "DZMAC" : product;
+                return string.IsNullOrWhiteSpace(product) ? "dzmac" : product;
             }
         }
 

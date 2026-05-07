@@ -1370,7 +1370,7 @@ namespace Dzmac.Forms
             // 
             this.AboutItem.Name = "AboutItem";
             this.AboutItem.Size = new System.Drawing.Size(262, 22);
-            this.AboutItem.Text = "About DZMAC";
+            this.AboutItem.Text = "About dzmac";
             this.AboutItem.Click += new System.EventHandler(this.AboutItem_Click);
             // 
             // MainStatusBar
@@ -1409,7 +1409,7 @@ namespace Dzmac.Forms
             this.Name = "MainForm";
             this.SizeGripStyle = System.Windows.Forms.SizeGripStyle.Hide;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "DZMAC";
+            this.Text = "dzmac";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.MainForm_FormClosing);
             this.Load += new System.EventHandler(this.MainForm_LoadAsync);
             this.Resize += new System.EventHandler(this.MainForm_Resize);
