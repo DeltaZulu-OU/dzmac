@@ -14,10 +14,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          submodules: recursive
+          submodules: true
 
-      - name: Sync submodules
-        run: git submodule sync --recursive && git submodule update --init --recursive
+      - name: Validate repository contents
+        shell: pwsh
+        run: |
+          $requiredFiles = @(
+            "src/ObjectListView/src/ObjectListView2022/ObjectListView2022.csproj",
+            "src/DZMAC/DZMAC.csproj",
+            "src/DZMAC.sln"
+          )
+
+          foreach ($file in $requiredFiles) {
+            if (-not (Test-Path $file)) {
+              throw "Missing required file after checkout: $file"
+            }
+          }
+
+          Write-Host "Repository checkout validated."
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v3
