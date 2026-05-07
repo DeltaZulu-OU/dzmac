@@ -40,7 +40,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="C:\Users\zafer\source\repos\Personal\DZMAC\src\ObjectListView\src\ObjectListView2022\ObjectListView2022.csproj" />
+    <ProjectReference Include="..\ObjectListView\src\ObjectListView2022\ObjectListView2022.csproj" />
   </ItemGroup>
 
 </Project>
