@@ -97,6 +97,25 @@ The following TMAC-adjacent features are intentionally out of scope for the curr
 
 Only DHCPv4 is currently supported. Internet Explorer / system proxy configuration, background tray behavior, tray animation, and built-in update infrastructure are deliberately excluded.
 
+## Development setup
+
+`ObjectListView2022` is now maintained in a separate repository and consumed as a Git submodule at `src/ObjectListView`:
+
+- Submodule repository: `https://github.com/DeltaZulu-OU/ObjectListView`
+- Submodule path in this repo: `src/ObjectListView`
+
+Clone with submodules enabled so restore/build steps can resolve the project reference:
+
+```bash
+git clone --recurse-submodules https://github.com/DeltaZulu-OU/dzmac.git
+```
+
+If you already cloned the repository, run:
+
+```bash
+git submodule update --init --recursive
+```
+
 ## Acknowledgements
 
 First and foremost, I'd like to thank [Shreyas Zare](https://github.com/ShreyasZare) for [Technitium MAC Address Changer](https://technitium.com/tmac/) and other amazing contributions for the community.
@@ -104,7 +123,7 @@ First and foremost, I'd like to thank [Shreyas Zare](https://github.com/ShreyasZ
 Also, thanks to the following projects and resources:
 
 - [MACAddressTool](https://github.com/sietseringers/MACAddressTool) for internals and implementation ideas.
-- The [ObjectListView](https://objectlistview.sourceforge.net/cs/index.html) project for list-view handling.
+- The [ObjectListView](https://objectlistview.sourceforge.net/cs/index.html) project for list-view handling, now maintained in https://github.com/DeltaZulu-OU/ObjectListView.
 - [MAC-Address-Text-Box-and-Class article on CodeProject (archived)](https://web.archive.org/web/20161025183601/http://www.codeproject.com/Articles/15117/MAC-Address-Text-Box-and-Class) for MAC address textbox implementation reference.
 
 ## License

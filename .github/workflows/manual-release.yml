@@ -13,6 +13,46 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Ensure submodules are initialized
+        shell: pwsh
+        run: |
+          if (Test-Path .gitmodules) {
+            git submodule sync --recursive
+            git submodule update --init --recursive
+            git submodule status --recursive
+          }
+          else {
+            Write-Host "No .gitmodules file present; continuing without submodule sync."
+          }
+
+      - name: Validate repository contents
+        shell: pwsh
+        run: |
+          $requiredFiles = @(
+            "src/DZMAC/DZMAC.csproj",
+            "src/DZMAC.sln"
+          )
+
+          foreach ($file in $requiredFiles) {
+            if (-not (Test-Path $file)) {
+              throw "Missing required file after checkout: $file"
+            }
+          }
+
+          $objectListViewCandidates = @(
+            "src/ObjectListView/ObjectListView2012.csproj",
+            "src/ObjectListView/src/ObjectListView2022/ObjectListView2022.csproj"
+          )
+
+          if (-not ($objectListViewCandidates | Where-Object { Test-Path $_ })) {
+            throw "Missing ObjectListView project after checkout. Checked: $($objectListViewCandidates -join ", ")"
+          }
+
+          Write-Host "Repository checkout validated."
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v3
