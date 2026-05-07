@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DZMAC.Tests", "DZMAC.Tests\
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DZMAC", "DZMAC\DZMAC.csproj", "{9A3B73F1-4B81-4864-AC91-FAD1474031A2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ObjectListView2022", "C:\Users\zafer\source\repos\Personal\DZMAC\src\ObjectListView\src\ObjectListView2022\ObjectListView2022.csproj", "{E57DCE88-1C5F-7BD4-01A2-E4A088395A7E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -21,6 +23,10 @@ Global
 		{9A3B73F1-4B81-4864-AC91-FAD1474031A2}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{9A3B73F1-4B81-4864-AC91-FAD1474031A2}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{9A3B73F1-4B81-4864-AC91-FAD1474031A2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E57DCE88-1C5F-7BD4-01A2-E4A088395A7E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E57DCE88-1C5F-7BD4-01A2-E4A088395A7E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E57DCE88-1C5F-7BD4-01A2-E4A088395A7E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E57DCE88-1C5F-7BD4-01A2-E4A088395A7E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
