@@ -49,6 +49,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Sync submodules
+        run: git submodule sync --recursive && git submodule update --init --recursive
 
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v3

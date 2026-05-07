@@ -34,7 +34,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\ObjectListView\ObjectListView2012.csproj" />
+    <ProjectReference Include="..\ObjectListView\ObjectListView2022.csproj" />
   </ItemGroup>
 
   <ItemGroup>
