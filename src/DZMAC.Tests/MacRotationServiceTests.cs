@@ -27,7 +27,7 @@ namespace Dzmac.Tests
             var adapter = new NetworkAdapter(_loopback, null, false, wmi, registry);
             var progress = new NoOpProgress();
 
-            var (Success, Message) = MacRotationService.TryRotateMac(adapter, new MacAddress("020000000001"), true, progress);
+            var (Success, Message) = MacRotationService.TryRotateMac(adapter, new MacAddress("020000000001"), true, progress, allowCompatiblePrefixRetry: true);
 
             Assert.IsFalse(Success);
             Assert.IsTrue(Message.Contains("ERR_REG_DENIED"), $"Expected ERR_REG_DENIED in: {Message}");
@@ -46,7 +46,7 @@ namespace Dzmac.Tests
             var adapter = new NetworkAdapter(_loopback, null, false, wmi, registry);
             var progress = new NoOpProgress();
 
-            var (Success, Message) = MacRotationService.TryRotateMac(adapter, new MacAddress("020000000001"), true, progress);
+            var (Success, Message) = MacRotationService.TryRotateMac(adapter, new MacAddress("020000000001"), true, progress, allowCompatiblePrefixRetry: true);
 
             Assert.IsFalse(Success);
             Assert.IsTrue(Message.Contains("ERR_REG_DENIED"), $"Expected ERR_REG_DENIED in: {Message}");
@@ -65,7 +65,7 @@ namespace Dzmac.Tests
             var adapter = new NetworkAdapter(_loopback, null, false, wmi, registry);
             var progress = new NoOpProgress();
 
-            var (Success, Message) = MacRotationService.TryRotateMac(adapter, new MacAddress("020000000001"), true, progress);
+            var (Success, Message) = MacRotationService.TryRotateMac(adapter, new MacAddress("020000000001"), true, progress, allowCompatiblePrefixRetry: true);
 
             Assert.IsFalse(Success);
             Assert.IsTrue(Message.Contains("ERR_WMI_FAIL"), $"Expected ERR_WMI_FAIL in: {Message}");
@@ -84,7 +84,7 @@ namespace Dzmac.Tests
             var adapter = new NetworkAdapter(_loopback, null, false, wmi, registry);
 
             Assert.ThrowsException<ArgumentNullException>(() =>
-                MacRotationService.TryRotateMac(adapter, new MacAddress("020000000001"), true, progress: null));
+                MacRotationService.TryRotateMac(adapter, new MacAddress("020000000001"), true, progress: null, allowCompatiblePrefixRetry: true));
         }
 
         // ── Fake collaborators ───────────────────────────────────────────────────

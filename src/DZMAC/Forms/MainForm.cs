@@ -174,10 +174,13 @@ namespace Dzmac.Forms
 
             try
             {
-                var updateResult = await Task.Run(() => MacRotationService.TryRotateMac(_selected.Adapter, target, _persistOriginalMacRecord, progress));
+                var updateResult = await Task.Run(() => MacRotationService.TryRotateMac(_selected.Adapter, target, _persistOriginalMacRecord, progress, allowCompatiblePrefixRetry: ZeroTwoCheckBox!.Checked));
                 if (updateResult.Success)
                 {
-                    _ = MessageBox.Show(Resources.MacAddressUpdateSuccess, Resources.MacAddressChange_Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    var successMessage = updateResult.Message == "OK"
+                        ? Resources.MacAddressUpdateSuccess
+                        : $"{Resources.MacAddressUpdateSuccess}{Environment.NewLine}{Environment.NewLine}{updateResult.Message}";
+                    _ = MessageBox.Show(successMessage, Resources.MacAddressChange_Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     _ = RefreshConnectionsBackground();
                 }
                 else
@@ -1162,7 +1165,7 @@ namespace Dzmac.Forms
                         return false;
                     }
 
-                    return TryRotateMac(selectedConnection, new MacAddress(normalized), progress, out error);
+                    return TryRotateMac(selectedConnection, new MacAddress(normalized), progress, out error, allowCompatiblePrefixRetry: false);
                 case TpfMacMode.Random:
                     return TryApplyRandomMac(selectedConnection, useLocallyAdministeredFirstOctet: false, progress, out error);
                 case TpfMacMode.RandomWith02:
@@ -1192,13 +1195,13 @@ namespace Dzmac.Forms
                 randomMac = randomMac.AsLocallyAdministered();
             }
 
-            return TryRotateMac(selectedConnection, randomMac, progress, out error);
+            return TryRotateMac(selectedConnection, randomMac, progress, out error, allowCompatiblePrefixRetry: useLocallyAdministeredFirstOctet);
         }
 
-        private bool TryRotateMac(NetworkConnection selectedConnection, MacAddress targetMac, IProgress<string> progress, out string error)
+        private bool TryRotateMac(NetworkConnection selectedConnection, MacAddress targetMac, IProgress<string> progress, out string error, bool allowCompatiblePrefixRetry)
         {
             error = string.Empty;
-            var operation = MacRotationService.TryRotateMac(selectedConnection.Adapter, targetMac, _persistOriginalMacRecord, progress);
+            var operation = MacRotationService.TryRotateMac(selectedConnection.Adapter, targetMac, _persistOriginalMacRecord, progress, allowCompatiblePrefixRetry);
             if (operation.Success)
             {
                 return true;

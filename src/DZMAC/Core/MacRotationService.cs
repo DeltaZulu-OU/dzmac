@@ -35,7 +35,7 @@ namespace Dzmac.Core
         private const int AttemptWatchdogTimeoutMs = 20000;
         private static readonly string[] LaaPrefixes = { "02", "06", "0A", "0E" };
 
-        public static (bool Success, string Message) TryRotateMac(NetworkAdapter? adapter, MacAddress? target, bool persistOriginalRecord, IProgress<string>? progress)
+        public static (bool Success, string Message) TryRotateMac(NetworkAdapter? adapter, MacAddress? target, bool persistOriginalRecord, IProgress<string>? progress, bool allowCompatiblePrefixRetry = true)
         {
             if (adapter is null)
             {
@@ -68,14 +68,23 @@ namespace Dzmac.Core
                 return (false, "Access Denied. Please run as Administrator. (ERR_REG_DENIED)");
             }
 
-            var suffix = target.ToString().Substring(2);
-            foreach (var prefix in LaaPrefixes)
+            var targetMacText = target.ToString();
+            var targetPrefix = targetMacText.Substring(0, 2);
+            var suffix = targetMacText.Substring(2);
+            var attemptPrefixes = allowCompatiblePrefixRetry ? LaaPrefixes : new[] { targetPrefix };
+
+            foreach (var prefix in attemptPrefixes)
             {
                 var attemptMac = new MacAddress(prefix + suffix);
                 var attemptResult = TryApplyMacAttempt(adapter, attemptMac, persistOriginalRecord, progress);
                 if (attemptResult.Success)
                 {
-                    return (true, attemptResult.Message);
+                    if (attemptMac.Equals(target))
+                    {
+                        return (true, attemptResult.Message);
+                    }
+
+                    return (true, $"MAC applied using compatible first octet {prefix} instead of requested {targetPrefix}.");
                 }
 
                 if (attemptResult.Code == MacApplyResultCode.Timeout)
