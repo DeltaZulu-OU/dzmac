@@ -75,5 +75,15 @@ namespace Dzmac.Tests
             Assert.AreEqual("A1B2C3D4E5F6", original.ToString());
             Assert.AreEqual("A2B2C3D4E5F6", updated.ToString());
         }
+
+        [TestMethod]
+        public void AsLocallyAdministeredShouldSetBitInsteadOfForcingSecondHexDigitToTwo()
+        {
+            var original = new MacAddress("B8B2C3D4E5F6");
+
+            var updated = original.AsLocallyAdministered();
+
+            Assert.AreEqual("BAB2C3D4E5F6", updated.ToString());
+        }
     }
 }

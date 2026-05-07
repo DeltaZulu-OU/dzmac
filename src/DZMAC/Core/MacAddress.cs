@@ -17,8 +17,6 @@ namespace Dzmac.Core
         ///     Use 02 as the first octet to mark the MAC address as locally administered.
         ///     <see href="https://github.com/DeltaZulu-OU/dzmac/wiki/Help#why-does-setting-the-first-octet-to-02-help-with-some-wi-fi-mac-changes"/>
         /// </summary>
-        private const char locallyAdministeredOctet = '2';
-
         /// <summary>
         ///     6 bytes == 12 hex characters (without dashes/dots/anything else)
         ///     Should be uppercase
@@ -183,9 +181,11 @@ namespace Dzmac.Core
         /// </summary>
         public MacAddress AsLocallyAdministered()
         {
-            var charArray = _macAddress.ToCharArray();
-            charArray[1] = locallyAdministeredOctet;
-            return new MacAddress(new string(charArray));
+            var firstOctet = byte.Parse(_macAddress.Substring(0, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            firstOctet = (byte)(firstOctet | 0x02);
+            firstOctet = (byte)(firstOctet & 0xFE);
+
+            return new MacAddress($"{firstOctet:X2}{_macAddress.Substring(2)}");
         }
 
         /// <inheritdoc/>
