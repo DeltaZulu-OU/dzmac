@@ -12,9 +12,9 @@ The goal is to provide a focused, predictable, and maintainable application cent
 
 ## Status
 
-This project is in **alpha** stage.
+This project is in **production/stable** stage for personal-use FOSS.
 
-DZMAC is a from-scratch reimplementation of [TMAC](https://technitium.com/tmac/). The current focus is stabilizing the core adapter-management workflow before expanding the feature set.
+DZMAC is a from-scratch reimplementation of [TMAC](https://technitium.com/tmac/). The project has completed its alpha/beta roadmap gates and is now maintained as a stable release stream focused on reliability for the current feature scope.
 
 TMAC has existed for more than a decade and has been widely used. DZMAC tries to preserve the familiar core experience where it makes sense, but it deliberately does not aim for full feature parity. Some TMAC features are excluded or redesigned to keep DZMAC smaller, clearer, and easier to maintain.
 
