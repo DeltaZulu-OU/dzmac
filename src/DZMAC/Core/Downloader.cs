@@ -29,6 +29,14 @@ namespace Dzmac.Core
                 ouiAddress = DefaultOuiAddress;
             }
 
+            if (!Uri.TryCreate(ouiAddress, UriKind.Absolute, out var ouiUri)
+                || (ouiUri.Scheme != Uri.UriSchemeHttp && ouiUri.Scheme != Uri.UriSchemeHttps))
+            {
+                Diagnostics.Warning("oui_endpoint_invalid_uri", "OUI endpoint is not an absolute HTTP(S) URI; using the default endpoint.", ("endpoint", ouiAddress));
+                ouiAddress = DefaultOuiAddress;
+                ouiUri = new Uri(DefaultOuiAddress);
+            }
+
             var timeoutSeconds = Math.Max(1, ConfigReader.Current.GetInt(AppSettingKeys.OuiDownloadTimeoutSeconds));
 
             var retryCount = Math.Max(1, ConfigReader.Current.GetInt(AppSettingKeys.OuiDownloadRetryCount));
@@ -42,7 +50,7 @@ namespace Dzmac.Core
                     var requestToken = linkedCts.Token;
 
                     Diagnostics.Info("oui_download_attempt", ("attempt", attempt), ("endpoint", ouiAddress));
-                    using var request = new HttpRequestMessage(HttpMethod.Get, ouiAddress);
+                    using var request = new HttpRequestMessage(HttpMethod.Get, ouiUri);
                     using var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, requestToken).ConfigureAwait(false);
                     response.EnsureSuccessStatusCode();
 
@@ -52,10 +60,16 @@ namespace Dzmac.Core
                     Diagnostics.Info("oui_download_completed", ("attempt", attempt), ("bytes", payload.Length));
                     return payload;
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     Diagnostics.Warning("oui_download_cancelled", "OUI download cancelled by caller.", ("attempt", attempt));
                     throw;
+                }
+                catch (OperationCanceledException) when (attempt < retryCount)
+                {
+                    var backoff = TimeSpan.FromMilliseconds(250 * attempt * attempt);
+                    Diagnostics.Warning("oui_download_retry", "OUI download attempt timed out.", ("attempt", attempt), ("retryInMs", backoff.TotalMilliseconds));
+                    await Task.Delay(backoff, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (attempt < retryCount)
                 {
@@ -81,7 +95,8 @@ namespace Dzmac.Core
                 return;
             }
 
-            if (!Uri.TryCreate(manifestEndpoint, UriKind.Absolute, out _))
+            if (!Uri.TryCreate(manifestEndpoint, UriKind.Absolute, out var manifestUri)
+                || (manifestUri.Scheme != Uri.UriSchemeHttp && manifestUri.Scheme != Uri.UriSchemeHttps))
             {
                 Diagnostics.Warning("oui_integrity_manifest_invalid_uri", "Integrity manifest endpoint is not an absolute URI. Integrity verification skipped.", ("endpoint", manifestEndpoint));
                 return;
@@ -91,7 +106,7 @@ namespace Dzmac.Core
             var manifestTimeoutSeconds = Math.Max(1, ConfigReader.Current.GetInt(AppSettingKeys.OuiDownloadTimeoutSeconds));
             using var manifestTimeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(manifestTimeoutSeconds));
             using var manifestLinkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, manifestTimeoutCts.Token);
-            var manifestResponse = await HttpClient.GetAsync(manifestEndpoint, manifestLinkedCts.Token).ConfigureAwait(false);
+            using var manifestResponse = await HttpClient.GetAsync(manifestUri, manifestLinkedCts.Token).ConfigureAwait(false);
             manifestResponse.EnsureSuccessStatusCode();
             var manifestBody = await manifestResponse.Content.ReadAsStringAsync().ConfigureAwait(false);
 

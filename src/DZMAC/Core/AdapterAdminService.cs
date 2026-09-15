@@ -86,6 +86,34 @@ namespace Dzmac.Core
                 try
                 {
                     var operationTask = Task.Run(() => command.Execute(timeoutCts.Token));
+                    var timeoutTask = Task.Delay(TimeSpan.FromSeconds(_policy.TimeoutSeconds), cancellationToken);
+                    if (await Task.WhenAny(operationTask, timeoutTask).ConfigureAwait(false) != operationTask
+                        && !operationTask.IsCompleted)
+                    {
+                        timeoutCts.Cancel();
+
+                        // Give cooperative operations a brief opportunity to observe cancellation,
+                        // but never let a blocking WMI call defeat the configured timeout.
+                        _ = await Task.WhenAny(operationTask, Task.Delay(100)).ConfigureAwait(false);
+                        ObserveFault(operationTask);
+                        stopwatch.Stop();
+
+                        var cancelled = cancellationToken.IsCancellationRequested;
+                        Diagnostics.Warning(
+                            cancelled ? "admin_operation_cancelled" : "admin_operation_timeout",
+                            cancelled ? "Operation cancelled by caller." : "Operation exceeded its configured timeout.",
+                            ("operation", command.Name),
+                            ("adapter", command.AdapterName),
+                            ("durationMs", stopwatch.ElapsedMilliseconds));
+
+                        return AdapterAdminResult.Failed(
+                            AdapterAdminResultCode.Timeout,
+                            cancelled ? "Operation cancelled." : "Operation timed out.",
+                            ("operation", command.Name),
+                            ("adapter", command.AdapterName),
+                            ("timeoutSeconds", _policy.TimeoutSeconds.ToString()));
+                    }
+
                     var (Success, Message) = await operationTask.ConfigureAwait(false);
                     stopwatch.Stop();
 
@@ -152,6 +180,15 @@ namespace Dzmac.Core
                 ("operation", command.Name),
                 ("adapter", command.AdapterName));
         }
+
+        private static void ObserveFault(Task task)
+        {
+            _ = task.ContinueWith(
+                completedTask => _ = completedTask.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
     }
 
     internal enum AdapterAdminResultCode
@@ -207,7 +244,7 @@ namespace Dzmac.Core
 
         internal AdapterAdminService(AdapterAdminCommandExecutor executor)
         {
-            _executor = executor;
+            _executor = executor ?? throw new ArgumentNullException(nameof(executor));
         }
 
         public AdapterAdminResult SetAdapterEnabled(NetworkAdapter adapter, bool enabled) => SetAdapterEnabledAsync(adapter, enabled).GetAwaiter().GetResult();

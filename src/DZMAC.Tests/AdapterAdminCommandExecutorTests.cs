@@ -66,6 +66,24 @@ namespace Dzmac.Tests
         }
 
         [TestMethod]
+        public async Task ExecuteAsync_ReturnsPromptly_WhenCommandIgnoresCancellation()
+        {
+            var executor = new AdapterAdminCommandExecutor(new AdapterAdminPolicy(timeoutSeconds: 1, retryCount: 1));
+            var command = new AdapterAdminCommand("test", "adapter", _ =>
+            {
+                Thread.Sleep(5000);
+                return (true, "late");
+            });
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+            var result = await executor.ExecuteAsync(command, CancellationToken.None);
+
+            stopwatch.Stop();
+            Assert.AreEqual(AdapterAdminResultCode.Timeout, result.Code);
+            Assert.IsTrue(stopwatch.Elapsed < TimeSpan.FromSeconds(3), $"Timeout took {stopwatch.Elapsed}.");
+        }
+
+        [TestMethod]
         public async Task ExecuteAsync_ReturnsInvalidArgument_WhenCommandIsNull()
         {
             var executor = new AdapterAdminCommandExecutor(new AdapterAdminPolicy(timeoutSeconds: 5, retryCount: 2));
