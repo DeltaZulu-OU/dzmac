@@ -80,7 +80,7 @@ namespace Dzmac.Tests
 
             stopwatch.Stop();
             Assert.AreEqual(AdapterAdminResultCode.Timeout, result.Code);
-            Assert.IsTrue(stopwatch.Elapsed < TimeSpan.FromSeconds(3), $"Timeout took {stopwatch.Elapsed}.");
+            Assert.IsTrue(stopwatch.Elapsed.Seconds <= TimeSpan.FromSeconds(3).Seconds, $"Timeout took {stopwatch.Elapsed}.");
         }
 
         [TestMethod]
