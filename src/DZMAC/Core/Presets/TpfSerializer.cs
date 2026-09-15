@@ -417,13 +417,10 @@ namespace Dzmac.Core.Presets
             }
         }
 
-        private static bool IsSupportedMode(byte mode)
-        {
-            return mode == (byte)TpfMacMode.Random
+        private static bool IsSupportedMode(byte mode) => mode == (byte)TpfMacMode.Random
                    || mode == (byte)TpfMacMode.Original
                    || mode == (byte)TpfMacMode.Custom
                    || mode == (byte)TpfMacMode.RandomWith02;
-        }
 
         private static int FindNextPresetOffset(byte[] data, int searchStart)
         {

@@ -42,10 +42,7 @@ namespace Dzmac.Tests
         }
 
         [TestMethod]
-        public void GetNewMacForOuiShouldThrowWhenOuiIsNull()
-        {
-            _ = Assert.ThrowsException<ArgumentNullException>(() => MacAddress.GetNewMac(null));
-        }
+        public void GetNewMacForOuiShouldThrowWhenOuiIsNull() => _ = Assert.ThrowsException<ArgumentNullException>(() => MacAddress.GetNewMac(null));
 
         [TestMethod]
         public void GetNewMacForOuiShouldThrowWhenOuiHasInvalidFormat()

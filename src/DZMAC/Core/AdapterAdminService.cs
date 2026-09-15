@@ -181,14 +181,11 @@ namespace Dzmac.Core
                 ("adapter", command.AdapterName));
         }
 
-        private static void ObserveFault(Task task)
-        {
-            _ = task.ContinueWith(
+        private static void ObserveFault(Task task) => _ = task.ContinueWith(
                 completedTask => _ = completedTask.Exception,
                 CancellationToken.None,
                 TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default);
-        }
     }
 
     internal enum AdapterAdminResultCode

@@ -19,6 +19,6 @@ namespace Dzmac.Core
 
         public readonly bool Equals(Vendor other) => Oui == other.Oui && VendorName == other.VendorName;
 
-        public override readonly string ToString() => $"[{Oui}] {VendorName}";
+        public readonly override string ToString() => $"[{Oui}] {VendorName}";
     }
 }

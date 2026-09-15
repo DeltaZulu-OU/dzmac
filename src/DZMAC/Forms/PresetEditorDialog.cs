@@ -67,13 +67,13 @@ namespace Dzmac.Forms
                 ClipboardCopyMode = DataGridViewClipboardCopyMode.EnableWithoutHeaderText
             };
 
-            foreach (var column in columns)
+            foreach (var (Header, FillWeight) in columns)
             {
                 grid.Columns.Add(new DataGridViewTextBoxColumn
                 {
-                    HeaderText = column.Header,
+                    HeaderText = Header,
                     AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-                    FillWeight = column.FillWeight * 100F,
+                    FillWeight = FillWeight * 100F,
                     SortMode = DataGridViewColumnSortMode.NotSortable
                 });
             }

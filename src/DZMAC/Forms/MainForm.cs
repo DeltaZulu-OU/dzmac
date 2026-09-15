@@ -641,7 +641,7 @@ namespace Dzmac.Forms
             {
                 randomVendor = _vm.GetRandom();
             }
-            catch (dzmacException ex)
+            catch (DzmacException ex)
             {
                 _ = MessageBox.Show(ex.Message, Resources.VendorListUnavailable_Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;

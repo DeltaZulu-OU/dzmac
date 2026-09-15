@@ -80,11 +80,11 @@ namespace Dzmac.Core
                 catch (Exception ex)
                 {
                     Diagnostics.Error("oui_download_failed", ex, "Failed to download OUI data after retries.", ("attempt", attempt), ("endpoint", ouiAddress));
-                    throw new dzmacException("Failed to download OUI vendor list from IEEE.", ex);
+                    throw new DzmacException("Failed to download OUI vendor list from IEEE.", ex);
                 }
             }
 
-            throw new dzmacException("Failed to download OUI vendor list from IEEE.");
+            throw new DzmacException("Failed to download OUI vendor list from IEEE.");
         }
 
         private static async Task VerifyPayloadIntegrityAsync(byte[] payloadBytes, CancellationToken cancellationToken)
@@ -113,14 +113,14 @@ namespace Dzmac.Core
             if (!TryExtractSha256(manifestBody, out var expectedHash))
             {
                 Diagnostics.Error("oui_integrity_manifest_invalid", null, "Unable to parse SHA-256 value from configured manifest.", ("endpoint", manifestEndpoint));
-                throw new dzmacException("Configured OUI integrity manifest does not contain a valid SHA-256 checksum.");
+                throw new DzmacException("Configured OUI integrity manifest does not contain a valid SHA-256 checksum.");
             }
 
             var actualHash = ComputeSha256(payloadBytes);
             if (!actualHash.Equals(expectedHash, StringComparison.OrdinalIgnoreCase))
             {
                 Diagnostics.Error("oui_integrity_mismatch", null, "Downloaded OUI payload checksum does not match manifest.", ("expected", expectedHash), ("actual", actualHash));
-                throw new dzmacException("Downloaded OUI payload failed integrity verification.");
+                throw new DzmacException("Downloaded OUI payload failed integrity verification.");
             }
 
             Diagnostics.Info("oui_integrity_verified", ("sha256", actualHash));

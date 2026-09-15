@@ -50,19 +50,14 @@ namespace Dzmac.Core.Presets
                 throw new ArgumentNullException(nameof(preset));
             }
 
-            switch (preset.MacMode)
+            return preset.MacMode switch
             {
-                case TpfMacMode.Random:
-                    return "Use Random";
-                case TpfMacMode.Original:
-                    return "Use Original";
-                case TpfMacMode.Custom:
-                    return $"Use Custom ({preset.CustomMac})";
-                case TpfMacMode.RandomWith02:
-                    return "Use Random (with 0x02 as first octet)";
-                default:
-                    return $"Unknown mode 0x{((byte)preset.MacMode):X2}";
-            }
+                TpfMacMode.Random => "Use Random",
+                TpfMacMode.Original => "Use Original",
+                TpfMacMode.Custom => $"Use Custom ({preset.CustomMac})",
+                TpfMacMode.RandomWith02 => "Use Random (with 0x02 as first octet)",
+                _ => $"Unknown mode 0x{((byte)preset.MacMode):X2}",
+            };
         }
 
         public static IEnumerable<KeyValuePair<string, string>> ToProperties(TpfPreset preset)

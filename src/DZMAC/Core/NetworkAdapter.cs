@@ -289,7 +289,7 @@ namespace Dzmac.Core
                         ("emptyDnsCode", emptyDnsCode));
 
                     // Display an error dialog to the user
-                    throw new dzmacException("Failed to disable DHCP");
+                    throw new DzmacException("Failed to disable DHCP");
                 }
             }
 
@@ -365,7 +365,7 @@ namespace Dzmac.Core
                         ("rollbackDnsCode", rollbackDnsCode));
 
                     // Display an error dialog to the user
-                    throw new dzmacException("Failed to enable DHCP");
+                    throw new DzmacException("Failed to enable DHCP");
                 }
             }
 
@@ -637,7 +637,7 @@ namespace Dzmac.Core
             catch (Exception ex)
             {
                 Diagnostics.Error("registry_mac_update_failed", ex, null, ("adapter", Name));
-                throw new dzmacException(ex.Message, ex);
+                throw new DzmacException(ex.Message, ex);
             }
             finally
             {
@@ -1163,19 +1163,19 @@ namespace Dzmac.Core
             // better be valid
             if (newMac.Length > 0 && !MacAddress.IsValidMac(newMac))
             {
-                throw new dzmacException(newMac + " is not a valid mac address");
+                throw new DzmacException(newMac + " is not a valid mac address");
             }
 
             // Sanity check
             if (!_registryClient.TryValidateAdapterDescription(registryKey, description))
             {
-                throw new dzmacException("Adapter not found in registry");
+                throw new DzmacException("Adapter not found in registry");
             }
 
             // Attempt to disable the adapter
             if (!TryDisableAdapter())
             {
-                throw new dzmacException("Failed to disable network adapter.");
+                throw new DzmacException("Failed to disable network adapter.");
             }
 
             // If we're here the adapter has been disabled, so we set the flag that will
@@ -1193,12 +1193,12 @@ namespace Dzmac.Core
 
             if (!_registryClient.TryValidateAdapterDescription(registryKey, _networkInterface.Description))
             {
-                throw new dzmacException("Adapter not found in registry");
+                throw new DzmacException("Adapter not found in registry");
             }
 
             if (targetMac.Length > 0 && !MacAddress.IsValidMac(targetMac))
             {
-                throw new dzmacException(targetMac + " is not a valid mac address");
+                throw new DzmacException(targetMac + " is not a valid mac address");
             }
 
             ApplyRegistryMacValues(registryKey, targetMac, persistOriginalRecord);

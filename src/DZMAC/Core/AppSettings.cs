@@ -166,7 +166,7 @@ namespace Dzmac.Core
         {
             if (!_definitions.TryGetValue(key, out var definition))
             {
-                throw new dzmacException($"Unknown application setting key: {key}");
+                throw new DzmacException($"Unknown application setting key: {key}");
             }
 
             return definition;

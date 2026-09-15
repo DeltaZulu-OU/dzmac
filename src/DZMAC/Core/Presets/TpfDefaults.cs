@@ -15,9 +15,7 @@ namespace Dzmac.Core.Presets
             return file;
         }
 
-        public static List<TpfPreset> CreateDefaultPresets()
-        {
-            return new List<TpfPreset>
+        public static List<TpfPreset> CreateDefaultPresets() => new List<TpfPreset>
             {
                 new TpfPreset
                 {
@@ -47,6 +45,5 @@ namespace Dzmac.Core.Presets
                     }
                 }
             };
-        }
     }
 }

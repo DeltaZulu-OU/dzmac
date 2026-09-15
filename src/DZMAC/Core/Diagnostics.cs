@@ -76,10 +76,10 @@ namespace Dzmac.Core
                 sb.Append($"  Message: {message!.Replace("\"", "'")}");
             }
 
-            foreach (var item in context)
+            foreach (var (Key, Value) in context)
             {
                 sb.AppendLine();
-                sb.Append($"  {item.Key}: {NormalizeValue(item.Value)}");
+                sb.Append($"  {Key}: {NormalizeValue(Value)}");
             }
 
             if (exception is not null)
@@ -225,21 +225,12 @@ namespace Dzmac.Core
             }
         }
 
-        private static EventLogEntryType ToEventLogType(TraceEventType level)
+        private static EventLogEntryType ToEventLogType(TraceEventType level) => level switch
         {
-            switch (level)
-            {
-                case TraceEventType.Warning:
-                    return EventLogEntryType.Warning;
-
-                case TraceEventType.Error:
-                case TraceEventType.Critical:
-                    return EventLogEntryType.Error;
-
-                default:
-                    return EventLogEntryType.Information;
-            }
-        }
+            TraceEventType.Warning => EventLogEntryType.Warning,
+            TraceEventType.Error or TraceEventType.Critical => EventLogEntryType.Error,
+            _ => EventLogEntryType.Information,
+        };
 
         private static bool ResolveVerboseEnabled()
         {

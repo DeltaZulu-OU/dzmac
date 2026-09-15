@@ -80,7 +80,7 @@ namespace Dzmac.Core
             var records = Records;
             if (records.Count == 0)
             {
-                throw new dzmacException("Vendor list is empty. Update the OUI list from the About menu.");
+                throw new DzmacException("Vendor list is empty. Update the OUI list from the About menu.");
             }
 
             return GetByIndex(_random.Next(records.Count))!.Value;
@@ -472,7 +472,7 @@ namespace Dzmac.Core
 
             if (string.IsNullOrWhiteSpace(directory))
             {
-                throw new dzmacException("Resolved OUI cache path has no parent directory.");
+                throw new DzmacException("Resolved OUI cache path has no parent directory.");
             }
 
             try
@@ -481,7 +481,7 @@ namespace Dzmac.Core
             }
             catch (Exception ex)
             {
-                throw new dzmacException($"Failed to prepare OUI cache directory: {directory}", ex);
+                throw new DzmacException($"Failed to prepare OUI cache directory: {directory}", ex);
             }
 
             return fullPath;

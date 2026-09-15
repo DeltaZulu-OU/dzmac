@@ -139,7 +139,7 @@ namespace Dzmac.Cli
             {
                 if (manager.IsEmpty)
                 {
-                    throw new dzmacException("Vendor list is empty. Download the OUI list first by running the GUI application and using Help > Update OUI List.");
+                    throw new DzmacException("Vendor list is empty. Download the OUI list first by running the GUI application and using Help > Update OUI List.");
                 }
 
                 var vendor = manager.GetRandom();
