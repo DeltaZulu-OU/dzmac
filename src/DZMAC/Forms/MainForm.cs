@@ -42,6 +42,7 @@ namespace Dzmac.Forms
         private readonly TextNetworkReportBuilder _networkReportBuilder;
         private readonly object _performanceBufferSync = new object();
         private readonly System.Windows.Forms.Timer _loadingProgressTimer;
+        private readonly System.Windows.Forms.Timer _performanceTimer;
         private readonly PerformanceSample[] _receivedSamples = new PerformanceSample[performanceSampleCapacity];
         private readonly PerformanceSample[] _sentSamples = new PerformanceSample[performanceSampleCapacity];
         private readonly double[] _receivedPaintBuffer = new double[performanceSampleCapacity];
@@ -49,9 +50,11 @@ namespace Dzmac.Forms
         private int _sampleCount;
         private int _sampleWriteIndex;
         private NetworkInterface? _selectedNetworkInterface;
-        private CancellationTokenSource? _performanceLoopCancellation;
-        private int _performanceResolveVersion;
-        private int _performanceUiUpdatePending;
+        private long? _previousReceivedBytes;
+        private long? _previousSentBytes;
+        private long _peakReceivedBitsPerSecond;
+        private long _peakSentBitsPerSecond;
+        private long _previousPerformanceTimestamp;
         private string? _performanceHistoryConfigId;
         private bool _isRefreshing;
         private bool _isVendorListLoading;
@@ -87,6 +90,8 @@ namespace Dzmac.Forms
             _loadingProgressTimer = new System.Windows.Forms.Timer { Interval = 60 };
             _loadingProgressTimer.Tick += LoadingProgressTimer_Tick;
             _loadingProgressTimer.Start();
+            _performanceTimer = new System.Windows.Forms.Timer { Interval = performanceRefreshMs };
+            _performanceTimer.Tick += PerformanceTimer_Tick;
 
             InfoTabs!.SelectedIndexChanged += InfoTabs_SelectedIndexChanged;
             Shown += MainForm_ShownAsync;
@@ -483,8 +488,8 @@ namespace Dzmac.Forms
             _refreshCancellation?.Dispose();
             _vendorRefreshCancellation?.Cancel();
             _vendorRefreshCancellation?.Dispose();
-            _performanceLoopCancellation?.Cancel();
-            _performanceLoopCancellation?.Dispose();
+            _performanceTimer.Stop();
+            _performanceTimer.Dispose();
             _loadingProgressTimer?.Stop();
             _loadingProgressTimer?.Dispose();
             _selected?.Dispose();
@@ -596,7 +601,7 @@ namespace Dzmac.Forms
                 return;
             }
 
-            _ = RestartPerformanceMonitoringAsync(_selected.ConfigId);
+            RestartPerformanceMonitoring(_selected.ConfigId);
         }
 
         private void OpenPresetItem_Click(object sender, EventArgs e)
@@ -984,7 +989,7 @@ namespace Dzmac.Forms
             BindIpAddressDetails();
             if (IsPerformanceTabVisible())
             {
-                _ = RestartPerformanceMonitoringAsync(_selected!.ConfigId);
+                RestartPerformanceMonitoring(_selected!.ConfigId);
             }
             UpdateSelectionState();
         }
@@ -2112,100 +2117,99 @@ namespace Dzmac.Forms
             DrawSampleSeries(e.Graphics, _sentPaintBuffer, maxSample, Color.Green);
         }
 
-        private async Task RunPerformanceSamplingLoopAsync(NetworkInterface networkInterface, CancellationToken cancellationToken)
+        private void PerformanceTimer_Tick(object? sender, EventArgs e)
         {
-            long? previousReceivedBytes = null;
-            long? previousSentBytes = null;
-            long peakReceivedBitsPerSecond = 0;
-            long peakSentBitsPerSecond = 0;
+            var networkInterface = _selectedNetworkInterface;
 
-            while (!cancellationToken.IsCancellationRequested)
+            if (networkInterface is null
+                || !IsPerformanceTabVisible()
+                || networkInterface.OperationalStatus != OperationalStatus.Up)
             {
-                try
-                {
-                    var stats = networkInterface.GetIPv4Statistics();
-                    var receivedBytes = stats.BytesReceived;
-                    var sentBytes = stats.BytesSent;
+                StopPerformanceMonitoring();
+                return;
+            }
 
-                    if (!previousReceivedBytes.HasValue || !previousSentBytes.HasValue)
-                    {
-                        previousReceivedBytes = receivedBytes;
-                        previousSentBytes = sentBytes;
-                        await Task.Delay(performanceRefreshMs, cancellationToken).ConfigureAwait(false);
-                        continue;
-                    }
-
-                    var receivedDelta = Math.Max(0L, receivedBytes - previousReceivedBytes.Value);
-                    var sentDelta = Math.Max(0L, sentBytes - previousSentBytes.Value);
-
-                    previousReceivedBytes = receivedBytes;
-                    previousSentBytes = sentBytes;
-
-                    var receivedBitsPerSecond = receivedDelta * 8L * 1000 / performanceRefreshMs;
-                    var sentBitsPerSecond = sentDelta * 8L * 1000 / performanceRefreshMs;
-
-                    peakReceivedBitsPerSecond = Math.Max(peakReceivedBitsPerSecond, receivedBitsPerSecond);
-                    peakSentBitsPerSecond = Math.Max(peakSentBitsPerSecond, sentBitsPerSecond);
-
-                    lock (_performanceBufferSync)
-                    {
-                        _receivedSamples[_sampleWriteIndex] = new PerformanceSample(receivedBitsPerSecond);
-                        _sentSamples[_sampleWriteIndex] = new PerformanceSample(sentBitsPerSecond);
-                        _sampleWriteIndex = (_sampleWriteIndex + 1) % performanceSampleCapacity;
-                        _sampleCount = Math.Min(_sampleCount + 1, performanceSampleCapacity);
-                    }
-
-                    if (IsDisposed || !IsHandleCreated)
-                    {
-                        return;
-                    }
-
-                    if (Interlocked.CompareExchange(ref _performanceUiUpdatePending, 1, 0) == 0)
-                    {
-                        BeginInvoke(new Action(() => {
-                            try
-                            {
-                                if (IsDisposed || cancellationToken.IsCancellationRequested || _selectedNetworkInterface is null || _selectedNetworkInterface.Id != networkInterface.Id || !IsPerformanceTabVisible())
-                                {
-                                    return;
-                                }
-
-                                _performanceReceivedLabel!.Text = $"Received: {FormatDataSize(receivedBytes)}";
-                                _performanceReceivedSpeedLabel!.Text = $"-Speed  : {FormatBitsPerSecond(receivedBitsPerSecond)} (Peak {FormatBitsPerSecond(peakReceivedBitsPerSecond)})";
-                                _performanceSentLabel!.Text = $"Sent    : {FormatDataSize(sentBytes)}";
-                                _performanceSentSpeedLabel!.Text = $"-Speed  : {FormatBitsPerSecond(sentBitsPerSecond)} (Peak {FormatBitsPerSecond(peakSentBitsPerSecond)})";
-                                _performanceGraphPanel!.Invalidate();
-                            }
-                            finally
-                            {
-                                Interlocked.Exchange(ref _performanceUiUpdatePending, 0);
-                            }
-                        }));
-                    }
-
-                    await Task.Delay(performanceRefreshMs, cancellationToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    return;
-                }
-                catch
-                {
-                    if (!IsDisposed && IsHandleCreated)
-                    {
-                        BeginInvoke(new Action(() => StopPerformanceMonitoring()));
-                    }
-
-                    return;
-                }
+            try
+            {
+                var stats = networkInterface.GetIPv4Statistics();
+                ProcessPerformanceSample(stats.BytesReceived, stats.BytesSent);
+            }
+            catch (NetworkInformationException)
+            {
+                StopPerformanceMonitoring();
             }
         }
 
-        private Task RestartPerformanceMonitoringAsync(string networkConfigId)
+        private void ProcessPerformanceSample(long receivedBytes, long sentBytes)
+        {
+            var timestamp = Stopwatch.GetTimestamp();
+
+            if (!_previousReceivedBytes.HasValue
+                || !_previousSentBytes.HasValue
+                || _previousPerformanceTimestamp == 0)
+            {
+                SetPerformanceBaseline(receivedBytes, sentBytes, timestamp);
+                return;
+            }
+
+            if (receivedBytes < _previousReceivedBytes.Value
+                || sentBytes < _previousSentBytes.Value)
+            {
+                SetPerformanceBaseline(receivedBytes, sentBytes, timestamp);
+                return;
+            }
+
+            var elapsedSeconds = (timestamp - _previousPerformanceTimestamp) / (double)Stopwatch.Frequency;
+            if (elapsedSeconds <= 0)
+            {
+                return;
+            }
+
+            var receivedDelta = receivedBytes - _previousReceivedBytes.Value;
+            var sentDelta = sentBytes - _previousSentBytes.Value;
+            var receivedBitsPerSecond = (long)(receivedDelta * 8d / elapsedSeconds);
+            var sentBitsPerSecond = (long)(sentDelta * 8d / elapsedSeconds);
+
+            SetPerformanceBaseline(receivedBytes, sentBytes, timestamp);
+
+            _peakReceivedBitsPerSecond = Math.Max(_peakReceivedBitsPerSecond, receivedBitsPerSecond);
+            _peakSentBitsPerSecond = Math.Max(_peakSentBitsPerSecond, sentBitsPerSecond);
+
+            AddPerformanceSample(receivedBitsPerSecond, sentBitsPerSecond);
+            UpdatePerformanceDisplay(receivedBytes, sentBytes, receivedBitsPerSecond, sentBitsPerSecond);
+        }
+
+        private void SetPerformanceBaseline(long receivedBytes, long sentBytes, long timestamp)
+        {
+            _previousReceivedBytes = receivedBytes;
+            _previousSentBytes = sentBytes;
+            _previousPerformanceTimestamp = timestamp;
+        }
+
+        private void AddPerformanceSample(long receivedBitsPerSecond, long sentBitsPerSecond)
+        {
+            lock (_performanceBufferSync)
+            {
+                _receivedSamples[_sampleWriteIndex] = new PerformanceSample(receivedBitsPerSecond);
+                _sentSamples[_sampleWriteIndex] = new PerformanceSample(sentBitsPerSecond);
+                _sampleWriteIndex = (_sampleWriteIndex + 1) % performanceSampleCapacity;
+                _sampleCount = Math.Min(_sampleCount + 1, performanceSampleCapacity);
+            }
+        }
+
+        private void UpdatePerformanceDisplay(long receivedBytes, long sentBytes, long receivedBitsPerSecond, long sentBitsPerSecond)
+        {
+            _performanceReceivedLabel!.Text = $"Received: {FormatDataSize(receivedBytes)}";
+            _performanceReceivedSpeedLabel!.Text = $"-Speed  : {FormatBitsPerSecond(receivedBitsPerSecond)} (Peak {FormatBitsPerSecond(_peakReceivedBitsPerSecond)})";
+            _performanceSentLabel!.Text = $"Sent    : {FormatDataSize(sentBytes)}";
+            _performanceSentSpeedLabel!.Text = $"-Speed  : {FormatBitsPerSecond(sentBitsPerSecond)} (Peak {FormatBitsPerSecond(_peakSentBitsPerSecond)})";
+            _performanceGraphPanel!.Invalidate();
+        }
+
+        private void RestartPerformanceMonitoring(string networkConfigId)
         {
             var shouldResetPerformanceState = !string.Equals(_performanceHistoryConfigId, networkConfigId, StringComparison.OrdinalIgnoreCase);
             StopPerformanceMonitoring(resetPerformanceState: shouldResetPerformanceState);
-            var resolveVersion = Interlocked.Increment(ref _performanceResolveVersion);
 
             if (shouldResetPerformanceState)
             {
@@ -2219,9 +2223,9 @@ namespace Dzmac.Forms
 
             _networkInterfacesById.TryGetValue(networkConfigId, out var resolvedInterface);
 
-            if (IsDisposed || resolveVersion != _performanceResolveVersion || !IsPerformanceTabVisible() || _selected is null || _selected.ConfigId != networkConfigId)
+            if (IsDisposed || !IsPerformanceTabVisible() || _selected is null || _selected.ConfigId != networkConfigId)
             {
-                return Task.CompletedTask;
+                return;
             }
 
             _selectedNetworkInterface = resolvedInterface;
@@ -2232,38 +2236,46 @@ namespace Dzmac.Forms
                 _performanceReceivedSpeedLabel!.Text = Resources.PerfSpeedUnavailable;
                 _performanceSentLabel!.Text = Resources.PerfSentUnavailable;
                 _performanceSentSpeedLabel!.Text = Resources.PerfSpeedUnavailable;
-                return Task.CompletedTask;
+                return;
             }
 
+            ResetPerformanceSamplingState();
+            _performanceHistoryConfigId = networkConfigId;
             _performanceReceivedLabel!.Text = Resources.PerfReceivedWaiting;
             _performanceReceivedSpeedLabel!.Text = Resources.PerfSpeedWaiting;
             _performanceSentLabel!.Text = Resources.PerfSentWaiting;
             _performanceSentSpeedLabel!.Text = Resources.PerfSpeedWaiting;
 
-            _performanceLoopCancellation = new CancellationTokenSource();
-            _performanceHistoryConfigId = networkConfigId;
-            _ = RunPerformanceSamplingLoopAsync(_selectedNetworkInterface, _performanceLoopCancellation.Token);
-            return Task.CompletedTask;
+            _performanceTimer.Start();
         }
 
         private void StopPerformanceMonitoring(bool resetPerformanceState = true)
         {
-            Interlocked.Increment(ref _performanceResolveVersion);
-            _performanceLoopCancellation?.Cancel();
-            _performanceLoopCancellation?.Dispose();
-            _performanceLoopCancellation = null;
-            Interlocked.Exchange(ref _performanceUiUpdatePending, 0);
+            _performanceTimer.Stop();
             _selectedNetworkInterface = null;
-            if (resetPerformanceState)
+            ResetPerformanceSamplingState();
+
+            if (!resetPerformanceState)
             {
-                _performanceHistoryConfigId = null;
-                ResetPerformanceBuffers();
-                _performanceReceivedLabel!.Text = Resources.PerfReceivedZero;
-                _performanceReceivedSpeedLabel!.Text = Resources.PerfSpeedZero;
-                _performanceSentLabel!.Text = Resources.PerfSentZero;
-                _performanceSentSpeedLabel!.Text = Resources.PerfSpeedZero;
-                _performanceGraphPanel!.Invalidate();
+                return;
             }
+
+            _performanceHistoryConfigId = null;
+            ResetPerformanceBuffers();
+            _performanceReceivedLabel!.Text = Resources.PerfReceivedZero;
+            _performanceReceivedSpeedLabel!.Text = Resources.PerfSpeedZero;
+            _performanceSentLabel!.Text = Resources.PerfSentZero;
+            _performanceSentSpeedLabel!.Text = Resources.PerfSpeedZero;
+            _performanceGraphPanel!.Invalidate();
+        }
+
+        private void ResetPerformanceSamplingState()
+        {
+            _previousReceivedBytes = null;
+            _previousSentBytes = null;
+            _peakReceivedBitsPerSecond = 0;
+            _peakSentBitsPerSecond = 0;
+            _previousPerformanceTimestamp = 0;
         }
 
         private void ResetPerformanceBuffers()
