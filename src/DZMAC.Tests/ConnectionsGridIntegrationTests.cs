@@ -6,6 +6,7 @@ using System.Threading;
 using System.Windows.Forms;
 using BrightIdeasSoftware;
 using BrightIdeasSoftware.Implementation;
+using Dzmac.DTO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Dzmac.Tests
@@ -62,9 +63,58 @@ namespace Dzmac.Tests
             });
         }
 
-        private static DataListView CreateGrid()
+        [TestMethod]
+        public void ReadOnlyStatus_MouseAndSpaceDoNotWriteModel()
         {
-            var grid = new DataListView
+            RunSta(() =>
+            {
+                using var grid = CreateGrid();
+                var row = new AdapterRow("Alpha", true);
+                grid.DataSource = new List<AdapterRow> { row };
+                grid.SelectedObject = row;
+                var column = grid.AllColumns.Single(x => x.AspectName == nameof(AdapterRow.Enabled));
+                var item = grid.SelectedItem;
+                grid.ClickCheckbox(item, column);
+                grid.PressSpace();
+                Assert.IsTrue(row.Enabled);
+                Assert.AreEqual(0, row.Writes);
+            });
+        }
+
+        [TestMethod]
+        public void ActualModel_DeclaresSixColumnsAndReadOnlyStatus()
+        {
+            var columns = typeof(NetworkConnection).GetProperties()
+                .Select(p => (Property: p, Column: (OLVColumnAttribute?)Attribute.GetCustomAttribute(p, typeof(OLVColumnAttribute))))
+                .Where(x => x.Column != null)
+                .OrderBy(x => x.Column!.DisplayIndex)
+                .ToArray();
+            CollectionAssert.AreEqual(new[] { "Enabled", "ConnectionName", "Changed", "MacAddress", "LinkStatus", "Speed" },
+                columns.Select(x => x.Property.Name).ToArray());
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4, 5 }, columns.Select(x => x.Column!.DisplayIndex).ToArray());
+            Assert.IsTrue(columns[0].Column!.CheckBoxes);
+            Assert.IsFalse(columns[0].Column!.IsEditable);
+        }
+
+        private sealed class TestGrid : DataListView
+        {
+            public void ClickCheckbox(OLVListItem item, OLVColumn column)
+            {
+                var hit = new OlvListViewHitTestInfo(item, null, 8, null, column.Index);
+                hit.HitTestLocation = HitTestLocation.CheckBox;
+                ProcessLButtonDown(hit);
+            }
+
+            public void PressSpace()
+            {
+                var message = Message.Create(Handle, 0x0100, (IntPtr)Keys.Space, IntPtr.Zero);
+                HandleKeyDown(ref message);
+            }
+        }
+
+        private static TestGrid CreateGrid()
+        {
+            var grid = new TestGrid
             {
                 BindingContext = new BindingContext(),
                 View = View.Details,
