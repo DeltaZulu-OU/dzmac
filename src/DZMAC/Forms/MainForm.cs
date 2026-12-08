@@ -152,7 +152,8 @@ namespace Dzmac.Forms
 
         private async void ChangeMacButton_Click(object sender, EventArgs e)
         {
-            if (_selected is null)
+            var selected = _selected;
+            if (selected is null)
             {
                 return;
             }
@@ -175,12 +176,14 @@ namespace Dzmac.Forms
             var progress = new Progress<string>(status => MainStatusBar!.Text = status);
             ChangeMacButton!.Enabled = false;
             RestoreMacButton!.Enabled = false;
-            MainStatusBar!.Text = $"Applying MAC address for {_selected.Name}...";
+            MainStatusBar!.Text = $"Applying MAC address for {selected.Name}...";
+            var persistOriginalMacRecord = _persistOriginalMacRecord;
+            var allowCompatiblePrefixRetry = ZeroTwoCheckBox!.Checked;
             await Task.Yield();
 
             try
             {
-                var updateResult = await Task.Run(() => MacRotationService.TryRotateMac(_selected.Adapter, target, _persistOriginalMacRecord, progress, allowCompatiblePrefixRetry: ZeroTwoCheckBox!.Checked));
+                var updateResult = await Task.Run(() => MacRotationService.TryRotateMac(selected.Adapter, target, persistOriginalMacRecord, progress, allowCompatiblePrefixRetry: allowCompatiblePrefixRetry));
                 if (updateResult.Success)
                 {
                     var successMessage = updateResult.Message == "OK"
@@ -2006,13 +2009,21 @@ namespace Dzmac.Forms
             MainStatusBar!.Text = $"{(shouldEnable ? "Enabling" : "Disabling")} {selectedAdapterName}...";
 
             var operationResult = await Task.Run(() => connection.TrySetEnabled(shouldEnable));
+            if (IsDisposed || Disposing)
+            {
+                return;
+            }
+
             if (operationResult.IsSuccess)
             {
                 MainStatusBar!.Text = $"{(shouldEnable ? "Enabled" : "Disabled")} {selectedAdapterName}.";
                 Diagnostics.Info("adapter_toggle_succeeded", ("adapter", selectedAdapterName), ("targetState", targetState));
-                _selected = connection;
-                UpdateSelectionState();
-                ConnectionsGrid!.RefreshObject(connection);
+                if (!_isRefreshing)
+                {
+                    _selected = ConnectionsGrid!.SelectedObject as NetworkConnection;
+                    UpdateSelectionState();
+                    ConnectionsGrid.RefreshObject(connection);
+                }
                 _ = RefreshConnectionsBackground();
                 return;
             }
