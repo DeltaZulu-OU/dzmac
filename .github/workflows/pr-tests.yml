@@ -53,6 +53,10 @@ on:
 jobs:
   test:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x86, x64]
 
     steps:
       - name: Checkout
@@ -104,19 +108,23 @@ jobs:
         run: nuget restore src/DZMAC.sln
 
       - name: Build solution (Release)
-        run: msbuild src/DZMAC.sln /p:Configuration=Release /p:Platform="Any CPU" /m
+        run: msbuild src/DZMAC.sln /p:Configuration=Release /p:Platform="Any CPU" /p:PlatformTarget=${{ matrix.architecture }} /p:Prefer32Bit=false /m
 
       - name: Record dependency revision
         shell: pwsh
         run: git -C src/ObjectListView rev-parse HEAD
 
       - name: Run unit tests
-        run: dotnet test src/DZMAC.Tests/DZMAC.Tests.csproj --configuration Release --no-build --logger "trx;LogFileName=results.trx" --results-directory TestResults
+        env:
+          DZMAC_EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
+        run: dotnet test src/DZMAC.Tests/DZMAC.Tests.csproj --configuration Release --no-build -p:PlatformTarget=${{ matrix.architecture }} -p:Prefer32Bit=false --logger "trx;LogFileName=results.trx" --results-directory TestResults
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: test-results
-          path: TestResults/**/*.trx
-          if-no-files-found: ignore
+          name: test-results-${{ matrix.architecture }}
+          path: |
+            TestResults/**/*.trx
+            src/**/TestResults/**/*.trx
+          if-no-files-found: error
