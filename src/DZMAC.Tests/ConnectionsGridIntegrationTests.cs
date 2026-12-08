@@ -96,6 +96,49 @@ namespace Dzmac.Tests
             Assert.IsFalse(columns[0].Column!.IsEditable);
         }
 
+        [TestMethod]
+        public void Rebinding_ReplacesRowsWithoutRetainingOldSelection()
+        {
+            RunSta(() =>
+            {
+                using var grid = CreateGrid();
+                var oldRow = new AdapterRow("Alpha", true);
+                var newRow = new AdapterRow("Alpha", false);
+                grid.DataSource = new List<AdapterRow> { oldRow };
+                grid.SelectedObject = oldRow;
+
+                grid.DataSource = new List<AdapterRow> { newRow };
+                Assert.AreEqual(1, grid.Items.Count);
+                Assert.AreSame(newRow, grid.GetItem(0).RowObject);
+                Assert.AreNotSame(oldRow, grid.SelectedObject);
+                grid.SelectedObject = newRow;
+                Assert.AreSame(newRow, grid.SelectedObject);
+                Assert.AreEqual(0, oldRow.Writes);
+                Assert.AreEqual(0, newRow.Writes);
+            });
+        }
+
+        [TestMethod]
+        public void Sorting_PreservesSelectedModelIdentity()
+        {
+            RunSta(() =>
+            {
+                using var grid = CreateGrid();
+                var first = new AdapterRow("Zulu", true);
+                var second = new AdapterRow("Alpha", false);
+                grid.DataSource = new List<AdapterRow> { first, second };
+                grid.SelectedObject = first;
+                var column = grid.AllColumns.Single(x => x.AspectName == nameof(AdapterRow.Name));
+
+                grid.Sort(column, SortOrder.Ascending);
+                Assert.AreSame(second, grid.GetItem(0).RowObject);
+                Assert.AreSame(first, grid.SelectedObject);
+                grid.Sort(column, SortOrder.Descending);
+                Assert.AreSame(first, grid.GetItem(0).RowObject);
+                Assert.AreSame(first, grid.SelectedObject);
+            });
+        }
+
         private sealed class TestGrid : DataListView
         {
             public void ClickCheckbox(OLVListItem item, OLVColumn column)
