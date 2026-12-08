@@ -69,8 +69,8 @@ namespace Dzmac.Forms
         private bool _locallyAdministered;
         private bool _persistOriginalMacRecord = true;
         private bool _reenableOnChange;
-        private CancellationTokenSource? _refreshCancellation;
-        private CancellationTokenSource? _vendorRefreshCancellation;
+        private CancellationTokenSource? _refreshCancellation = new CancellationTokenSource();
+        private CancellationTokenSource? _vendorRefreshCancellation = new CancellationTokenSource();
         private NetworkConnection? _selected;
         private IReadOnlyDictionary<string, NetworkInterface> _networkInterfacesById = new ReadOnlyDictionary<string, NetworkInterface>(new Dictionary<string, NetworkInterface>());
         private List<Vendor>? _vendorComboItems;
