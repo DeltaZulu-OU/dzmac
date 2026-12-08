@@ -1849,9 +1849,9 @@ namespace Dzmac.Forms
                     }
 
                     ReplaceConnections(updatedConnections, retainedDisabledConnections, selectedConfigId);
-                    ConnectionsGrid.AutoResizeColumns();
+                    ConnectionsGrid!.AutoResizeColumns();
                     RestoreSelection(selectedConfigId);
-                    MainStatusBar!.Text = $"Loaded {NetworkConnections.Count} adapters.";
+                    MainStatusBar!.Text = $"Loaded {NetworkConnections!.Count} adapters.";
                 });
             }
             catch (OperationCanceledException)
