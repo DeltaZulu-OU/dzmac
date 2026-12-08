@@ -1770,11 +1770,11 @@ namespace Dzmac.Forms
             var cancellationToken = _refreshCancellation.Token;
             var selectedConfigId = _selected?.ConfigId;
 
-            SetLoadingState(true, clearListWhileLoading);
-
             try
             {
+                SetLoadingState(true, clearListWhileLoading);
                 var physicalOnly = !ShowAllAdaptersItem!.Checked;
+                var showSpeedInKBytesPerSec = ShowSpeedInKBytesPerSecItem!.Checked;
                 var updatedConnections = await Task.Run(() => {
                     cancellationToken.ThrowIfCancellationRequested();
 
@@ -1785,7 +1785,7 @@ namespace Dzmac.Forms
                         .ToList();
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    return adapters.Select(adapter => new NetworkConnection(adapter, ShowSpeedInKBytesPerSecItem!.Checked, _adminService)).ToList();
+                    return adapters.Select(adapter => new NetworkConnection(adapter, showSpeedInKBytesPerSec, _adminService)).ToList();
                 }, cancellationToken);
 
                 if (cancellationToken.IsCancellationRequested || IsDisposed)
@@ -1811,12 +1811,14 @@ namespace Dzmac.Forms
                             .ToList();
                     }
 
+                    var previousConnections = NetworkConnections;
                     ConnectionsGrid!.BeginUpdate();
                     try
                     {
-                        DisposeConnections(NetworkConnections, new HashSet<NetworkConnection>(retainedDisabledConnections));
+                        // Keep the previous models alive until the replacement has been bound.
+                        ConnectionsGrid.DataSource = updatedConnections;
                         NetworkConnections = updatedConnections;
-                        ConnectionsGrid.DataSource = NetworkConnections;
+                        DisposeConnections(previousConnections, new HashSet<NetworkConnection>(retainedDisabledConnections));
                     }
                     finally
                     {
