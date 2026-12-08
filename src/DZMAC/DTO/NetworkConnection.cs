@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using BrightIdeasSoftware;
-using BrightIdeasSoftware.Implementation;
 using Dzmac.Core;
 
 namespace Dzmac.DTO

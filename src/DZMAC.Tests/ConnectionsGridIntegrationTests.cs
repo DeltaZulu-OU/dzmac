@@ -5,7 +5,6 @@ using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows.Forms;
 using BrightIdeasSoftware;
-using BrightIdeasSoftware.Implementation;
 using Dzmac.DTO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 

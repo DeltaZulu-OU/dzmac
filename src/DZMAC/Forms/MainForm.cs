@@ -10,7 +10,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using BrightIdeasSoftware;
-using BrightIdeasSoftware.Implementation;
 using Dzmac.Core;
 using Dzmac.Core.Presets;
 using Dzmac.Core.Reporting;
