@@ -785,8 +785,14 @@ namespace Dzmac.Forms
             }
 
             ConnectionsGrid!.BeginUpdate();
-            ConnectionsGrid.RefreshObjects(NetworkConnections);
-            ConnectionsGrid.EndUpdate();
+            try
+            {
+                ConnectionsGrid.RefreshObjects(NetworkConnections);
+            }
+            finally
+            {
+                ConnectionsGrid.EndUpdate();
+            }
         }
 
         private async void ShowAllAdaptersItem_CheckedChanged(object sender, EventArgs e)
@@ -1803,10 +1809,16 @@ namespace Dzmac.Forms
                     }
 
                     ConnectionsGrid!.BeginUpdate();
-                    DisposeConnections(NetworkConnections, new HashSet<NetworkConnection>(retainedDisabledConnections));
-                    NetworkConnections = updatedConnections;
-                    ConnectionsGrid.DataSource = NetworkConnections;
-                    ConnectionsGrid.EndUpdate();
+                    try
+                    {
+                        DisposeConnections(NetworkConnections, new HashSet<NetworkConnection>(retainedDisabledConnections));
+                        NetworkConnections = updatedConnections;
+                        ConnectionsGrid.DataSource = NetworkConnections;
+                    }
+                    finally
+                    {
+                        ConnectionsGrid.EndUpdate();
+                    }
                     ConnectionsGrid.AutoResizeColumns();
                     RestoreSelection(selectedConfigId);
                     BindSelection();
