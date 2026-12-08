@@ -19,11 +19,16 @@ on:
       - '**/Directory.Build.targets'
       - '**/Directory.Packages.props'
       - '**/nuget.config'
+      - 'src/ObjectListView'
+      - '.gitmodules'
+      - '**/FodyWeavers.xml'
       - '.github/workflows/pr-tests.yml'
 
   push:
     branches:
       - master
+      - 'fix/**'
+      - 'feat/**'
     paths:
       - '**/*.cs'
       - '**/*.csproj'
@@ -38,6 +43,9 @@ on:
       - '**/Directory.Build.targets'
       - '**/Directory.Packages.props'
       - '**/nuget.config'
+      - 'src/ObjectListView'
+      - '.gitmodules'
+      - '**/FodyWeavers.xml'
       - '.github/workflows/pr-tests.yml'
 
   workflow_dispatch:
@@ -79,13 +87,9 @@ jobs:
             }
           }
 
-          $objectListViewCandidates = @(
-            "src/ObjectListView/ObjectListView2012.csproj",
-            "src/ObjectListView/src/ObjectListView2022/ObjectListView2022.csproj"
-          )
-
-          if (-not ($objectListViewCandidates | Where-Object { Test-Path $_ })) {
-            throw "Missing ObjectListView project after checkout. Checked: $($objectListViewCandidates -join ", ")"
+          $objectListViewProject = "src/ObjectListView/src/ObjectListView2022/ObjectListView2022.csproj"
+          if (-not (Test-Path $objectListViewProject)) {
+            throw "Missing ObjectListView project after checkout: $objectListViewProject"
           }
 
           Write-Host "Repository checkout validated."
@@ -101,6 +105,10 @@ jobs:
 
       - name: Build solution (Release)
         run: msbuild src/DZMAC.sln /p:Configuration=Release /p:Platform="Any CPU" /m
+
+      - name: Record dependency revision
+        shell: pwsh
+        run: git -C src/ObjectListView rev-parse HEAD
 
       - name: Run unit tests
         run: dotnet test src/DZMAC.Tests/DZMAC.Tests.csproj --configuration Release --no-build --logger "trx;LogFileName=results.trx" --results-directory TestResults

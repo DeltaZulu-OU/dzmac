@@ -43,13 +43,9 @@ jobs:
             }
           }
 
-          $objectListViewCandidates = @(
-            "src/ObjectListView/ObjectListView2012.csproj",
-            "src/ObjectListView/src/ObjectListView2022/ObjectListView2022.csproj"
-          )
-
-          if (-not ($objectListViewCandidates | Where-Object { Test-Path $_ })) {
-            throw "Missing ObjectListView project after checkout. Checked: $($objectListViewCandidates -join ", ")"
+          $objectListViewProject = "src/ObjectListView/src/ObjectListView2022/ObjectListView2022.csproj"
+          if (-not (Test-Path $objectListViewProject)) {
+            throw "Missing ObjectListView project after checkout: $objectListViewProject"
           }
 
           Write-Host "Repository checkout validated."
