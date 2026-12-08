@@ -873,24 +873,6 @@ namespace Dzmac.Forms
             }
         }
 
-        private static void DisposeConnections(List<NetworkConnection>? connections, ISet<NetworkConnection> excludedConnections)
-        {
-            if (connections is null)
-            {
-                return;
-            }
-
-            foreach (var networkConnection in connections)
-            {
-                if (excludedConnections is not null && excludedConnections.Contains(networkConnection))
-                {
-                    continue;
-                }
-
-                networkConnection.Dispose();
-            }
-        }
-
         /// <summary>
         ///     A placeholder method for events not implemented.
         /// </summary>
@@ -1860,50 +1842,87 @@ namespace Dzmac.Forms
 
         private void ReplaceConnections(List<NetworkConnection> replacement, List<NetworkConnection> retained, string? selectedConfigId)
         {
-            var previous = NetworkConnections;
             var grid = ConnectionsGrid!;
-            _gridBindingValid = false;
             grid.BeginUpdate();
             try
             {
-                try
+                ReplaceBoundModels(ref _gridBindingValid, NetworkConnections, replacement, retained,
+                    _unreleasedConnections, source => grid.DataSource = source,
+                    source => NetworkConnections = source);
+            }
+            catch
+            {
+                _selected = null;
+                if (_gridBindingValid)
                 {
-                    grid.DataSource = replacement;
+                    RestoreSelection(selectedConfigId);
                 }
-                catch
-                {
-                    try
-                    {
-                        grid.DataSource = previous ?? new List<NetworkConnection>();
-                        _gridBindingValid = true;
-                        RestoreSelection(selectedConfigId);
-                    }
-                    finally
-                    {
-                        if (_gridBindingValid)
-                        {
-                            DisposeConnections(replacement, new HashSet<NetworkConnection>(retained));
-                        }
-                        else
-                        {
-                            // A partially bound source may still own references to these models.
-                            _unreleasedConnections.AddRange(replacement.Where(x => !retained.Contains(x)));
-                            _selected = null;
-                        }
-                    }
-                    throw;
-                }
-
-                NetworkConnections = replacement;
-                _gridBindingValid = true;
-                DisposeConnections(previous, new HashSet<NetworkConnection>(retained));
-                DisposeConnections(_unreleasedConnections);
-                _unreleasedConnections.Clear();
+                throw;
             }
             finally
             {
                 grid.EndUpdate();
             }
+        }
+
+        // Binding can fail after changing the control's data source. Retain ownership
+        // until a successful binding establishes which models are no longer in use.
+        internal static void ReplaceBoundModels<T>(ref bool bindingValid, List<T>? previous,
+            List<T> replacement, List<T> retained, List<T> unreleased,
+            Action<List<T>> bind, Action<List<T>> commit) where T : class, IDisposable
+        {
+            bindingValid = false;
+            try
+            {
+                bind(replacement);
+            }
+            catch
+            {
+                try
+                {
+                    bind(previous ?? new List<T>());
+                    bindingValid = true;
+                }
+                finally
+                {
+                    foreach (var model in replacement)
+                    {
+                        if (retained.Contains(model))
+                        {
+                            continue;
+                        }
+
+                        if (bindingValid)
+                        {
+                            model.Dispose();
+                        }
+                        else
+                        {
+                            unreleased.Add(model);
+                        }
+                    }
+                }
+                throw;
+            }
+
+            commit(replacement);
+            bindingValid = true;
+            if (previous is not null)
+            {
+                foreach (var model in previous)
+                {
+                    if (!retained.Contains(model))
+                    {
+                        model.Dispose();
+                    }
+                }
+            }
+
+            foreach (var model in unreleased)
+            {
+                model.Dispose();
+            }
+            unreleased.Clear();
         }
 
         private void SetLoadingState(bool isLoading, bool clearListWhileLoading)
