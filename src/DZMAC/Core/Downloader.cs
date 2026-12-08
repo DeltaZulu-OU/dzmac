@@ -134,7 +134,7 @@ namespace Dzmac.Core
                 return false;
             }
 
-            var match = Regex.Match(manifestBody, @"\b([A-Fa-f0-9]{64})\b", RegexOptions.CultureInvariant);
+            var match = Regex.Match(manifestBody, @"\b([A-Fa-f0-9]{64})\b", RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromSeconds(1));
             if (!match.Success)
             {
                 return false;
@@ -168,7 +168,7 @@ namespace Dzmac.Core
             Diagnostics.Info("oui_parse_start", ("contentLength", oui.Length));
             var vendors = new List<Vendor>();
             const RegexOptions options = RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant;
-            var pattern = new Regex(@"^(\w{6})\s+\(base 16\)\t+(.+)$", options);
+            var pattern = new Regex(@"^(\w{6})\s+\(base 16\)\t+(.+)$", options, TimeSpan.FromSeconds(1));
             foreach (Match item in pattern.Matches(oui))
             {
                 vendors.Add(new Vendor(item.Groups[1].Value, item.Groups[2].Value));

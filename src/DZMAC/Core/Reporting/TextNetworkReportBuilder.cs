@@ -6,9 +6,9 @@ using System.Text;
 
 namespace Dzmac.Core.Reporting
 {
-    internal class TextNetworkReportBuilder
+    internal static class TextNetworkReportBuilder
     {
-        public string BuildReport(IReadOnlyList<NetworkReportEntry> entries, DateTime generatedAt, string productVersion)
+        public static string BuildReport(IReadOnlyList<NetworkReportEntry> entries, DateTime generatedAt, string productVersion)
         {
             if (entries is null)
             {

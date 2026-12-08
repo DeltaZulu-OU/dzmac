@@ -16,17 +16,11 @@ namespace Dzmac.Core
             RetryCount = Math.Max(1, retryCount);
         }
 
-        public static AdapterAdminPolicy FromConfig(IAppSettings? settings)
-        {
-            if (settings is null)
-            {
-                throw new ArgumentNullException(nameof(settings));
-            }
-
-            return new AdapterAdminPolicy(
+        public static AdapterAdminPolicy FromConfig(IAppSettings? settings) => settings is null
+                ? throw new ArgumentNullException(nameof(settings))
+                : new AdapterAdminPolicy(
                 settings.GetInt(AppSettingKeys.AdminOperationTimeoutSeconds),
                 settings.GetInt(AppSettingKeys.AdminOperationRetryCount));
-        }
     }
 
     internal sealed class AdapterAdminCommand
@@ -85,7 +79,7 @@ namespace Dzmac.Core
                 var stopwatch = Stopwatch.StartNew();
                 try
                 {
-                    var operationTask = Task.Run(() => command.Execute(timeoutCts.Token));
+                    var operationTask = Task.Run(() => command.Execute(timeoutCts.Token), cancellationToken);
                     var timeoutTask = Task.Delay(TimeSpan.FromSeconds(_policy.TimeoutSeconds), cancellationToken);
                     if (await Task.WhenAny(operationTask, timeoutTask).ConfigureAwait(false) != operationTask
                         && !operationTask.IsCompleted)
@@ -94,7 +88,7 @@ namespace Dzmac.Core
 
                         // Give cooperative operations a brief opportunity to observe cancellation,
                         // but never let a blocking WMI call defeat the configured timeout.
-                        _ = await Task.WhenAny(operationTask, Task.Delay(100)).ConfigureAwait(false);
+                        _ = await Task.WhenAny(operationTask, Task.Delay(100, cancellationToken)).ConfigureAwait(false);
                         ObserveFault(operationTask);
                         stopwatch.Stop();
 
@@ -265,15 +259,13 @@ namespace Dzmac.Core
             => ExecuteAsync(adapter, enabled ? "dhcp_enable" : "dhcp_disable", () => enabled ? adapter.TryDhcpEnable() : adapter.TryDhcpDisable(), cancellationToken);
 
         public Task<AdapterAdminResult> ReleaseDhcpLeaseAsync(NetworkAdapter adapter, CancellationToken cancellationToken = default)
-            => ExecuteAsync(adapter, "dhcp_release", _ =>
-            {
+            => ExecuteAsync(adapter, "dhcp_release", _ => {
                 var success = adapter.TryDhcpRelease(out var message);
                 return (success, message);
             }, cancellationToken);
 
         public Task<AdapterAdminResult> RenewDhcpLeaseAsync(NetworkAdapter adapter, CancellationToken cancellationToken = default)
-            => ExecuteAsync(adapter, "dhcp_renew", _ =>
-            {
+            => ExecuteAsync(adapter, "dhcp_renew", _ => {
                 var success = adapter.TryDhcpRenew(out var message);
                 return (success, message);
             }, cancellationToken);
@@ -288,8 +280,7 @@ namespace Dzmac.Core
             => ExecuteAsync(adapter, "registry_adapter_delete", _ => adapter.TryDeleteFromRegistry(), cancellationToken);
 
         private Task<AdapterAdminResult> ExecuteAsync(NetworkAdapter adapter, string operationName, Func<bool> operation, CancellationToken cancellationToken)
-            => ExecuteAsync(adapter, operationName, _ =>
-            {
+            => ExecuteAsync(adapter, operationName, _ => {
                 var success = operation();
                 return (success, success ? "OK" : "Operation returned false");
             }, cancellationToken);
@@ -301,8 +292,7 @@ namespace Dzmac.Core
                 return Task.FromResult(AdapterAdminResult.Failed(AdapterAdminResultCode.InvalidArgument, "Adapter cannot be null."));
             }
 
-            var command = new AdapterAdminCommand(operationName, adapter.Name, token =>
-            {
+            var command = new AdapterAdminCommand(operationName, adapter.Name, token => {
                 token.ThrowIfCancellationRequested();
                 var result = operation(token);
                 token.ThrowIfCancellationRequested();

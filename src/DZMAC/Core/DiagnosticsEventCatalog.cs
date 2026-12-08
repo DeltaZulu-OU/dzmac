@@ -117,7 +117,7 @@ namespace Dzmac.Core
                 return definition;
             }
 
-            var fallbackId = Math.Abs(eventName.GetHashCode()) % 20000 + 30000;
+            var fallbackId = (Math.Abs(eventName.GetHashCode()) % 20000) + 30000;
             return new DiagnosticsEventDefinition(fallbackId, "Uncatalogued diagnostic event.");
         }
     }

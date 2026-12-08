@@ -134,8 +134,7 @@ namespace Dzmac.Core
             var classificationByConfigId = AdapterClassificationResolver.BuildByConfigIdMap(hardwareIdsByConfigId);
             Diagnostics.Debug("adapter_discovery_raw_count", ("totalDiscovered", networkInterfaces.Length));
             var allAdapters = networkInterfaces
-                .Select(networkInterface => new
-                {
+                .Select(networkInterface => new {
                     Interface = networkInterface,
                     HasValidMac = MacAddress.IsValidMac(networkInterface.GetPhysicalAddress().GetAddressBytes()),
                     HardwareId = ResolveHardwareId(networkInterface.Id, hardwareIdsByConfigId),

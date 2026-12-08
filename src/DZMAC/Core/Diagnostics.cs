@@ -111,8 +111,7 @@ namespace Dzmac.Core
                 return;
             }
 
-            Task.Run(() =>
-            {
+            Task.Run(() => {
                 try
                 {
                     EnsureEventSourceRegistered();

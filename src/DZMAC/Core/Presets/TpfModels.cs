@@ -56,7 +56,7 @@ namespace Dzmac.Core.Presets
                 TpfMacMode.Original => "Use Original",
                 TpfMacMode.Custom => $"Use Custom ({preset.CustomMac})",
                 TpfMacMode.RandomWith02 => "Use Random (with 0x02 as first octet)",
-                _ => $"Unknown mode 0x{((byte)preset.MacMode):X2}",
+                _ => $"Unknown mode 0x{(byte)preset.MacMode:X2}",
             };
         }
 
@@ -69,7 +69,7 @@ namespace Dzmac.Core.Presets
 
             yield return new KeyValuePair<string, string>("MAC Address", ToMacDisplay(preset));
 
-            if (preset.Ipv4 is not null && preset.Ipv4.Enabled)
+            if (preset.Ipv4?.Enabled == true)
             {
                 if (!string.IsNullOrWhiteSpace(preset.Ipv4.Address) || !string.IsNullOrWhiteSpace(preset.Ipv4.SubnetMask))
                 {

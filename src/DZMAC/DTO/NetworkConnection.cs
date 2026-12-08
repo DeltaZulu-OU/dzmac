@@ -19,7 +19,7 @@ namespace Dzmac.DTO
         public string ConnectionName => Name;
 
         [OLVColumn("Changed", DisplayIndex = 2)]
-        public string Changed => _adapter.Changed ? "Yes" : "No";
+        public string Changed => Adapter.Changed ? "Yes" : "No";
 
         [OLVColumn("Link Status", DisplayIndex = 4)]
         public string LinkStatus { get; }
@@ -28,7 +28,7 @@ namespace Dzmac.DTO
         public string MacAddress => DisplayMac;
 
         [OLVColumn("Speed", DisplayIndex = 5)]
-        public string Speed => ReadableSpeed(_adapter.Speed);
+        public string Speed => ReadableSpeed(Adapter.Speed);
 
         internal bool ShowSpeedInKBytesPerSec { get; set; }
         internal string Name { get; }
@@ -50,18 +50,16 @@ namespace Dzmac.DTO
         internal IReadOnlyList<string> Ipv4DnsServers { get; }
         internal IReadOnlyList<string> Ipv6DnsServers { get; }
 
-        internal string DisplayMac => _adapter.Changed ? $"{ActiveMac} (Changed)" : OriginalMac;
+        internal string DisplayMac => Adapter.Changed ? $"{ActiveMac} (Changed)" : OriginalMac;
 
-        internal NetworkAdapter Adapter => _adapter;
-
-        private readonly NetworkAdapter _adapter;
+        internal NetworkAdapter Adapter { get; }
         private readonly AdapterAdminService _adminService;
         private bool _enabled;
         private bool _disposedValue;
 
         public NetworkConnection(NetworkAdapter adapter, bool showSpeedInKBytesPerSec, AdapterAdminService adminService)
         {
-            _adapter = adapter;
+            Adapter = adapter;
             _adminService = adminService;
             ShowSpeedInKBytesPerSec = showSpeedInKBytesPerSec;
             Name = adapter.Name;
@@ -86,7 +84,7 @@ namespace Dzmac.DTO
             Ipv6DnsServers = adapter.GetIpv6DnsServers();
         }
 
-        internal MacAddress GetRandom(string oui) => Core.MacAddress.GetNewMac(oui);
+        internal static MacAddress GetRandom(string oui) => Core.MacAddress.GetNewMac(oui);
 
         internal AdapterAdminResult TrySetEnabled(bool shouldEnable)
         {
@@ -95,7 +93,7 @@ namespace Dzmac.DTO
                 return AdapterAdminResult.Success("Adapter state already matches requested value.");
             }
 
-            var result = _adminService.SetAdapterEnabled(_adapter, shouldEnable);
+            var result = _adminService.SetAdapterEnabled(Adapter, shouldEnable);
             if (result.IsSuccess)
             {
                 _enabled = shouldEnable;
@@ -125,18 +123,15 @@ namespace Dzmac.DTO
 
             if (speed >= 1000000000)
             {
-                float v = speed / 1000000000;
-                return $"{v:F2} Gbps";
+                return $"{speed / 1000000000f:F2} Gbps";
             }
             else if (speed >= 1000000)
             {
-                float v = speed / 1000000;
-                return $"{v:F2} Mbps";
+                return $"{speed / 1000000f:F2} Mbps";
             }
             else if (speed >= 1000)
             {
-                float v = speed / 1000;
-                return $"{v:F2} Kbps";
+                return $"{speed / 1000f:F2} Kbps";
             }
             else if (speed == -1)
             {
@@ -162,7 +157,7 @@ namespace Dzmac.DTO
             {
                 if (disposing)
                 {
-                    _adapter?.Dispose();
+                    Adapter?.Dispose();
                 }
 
                 _disposedValue = true;

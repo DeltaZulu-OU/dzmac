@@ -26,10 +26,8 @@ namespace Dzmac.Forms
 
         public string AssemblyVersion => Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "Unknown";
 
-        public string AssemblyDescription
-        {
-            get
-            {
+        public string AssemblyDescription {
+            get {
                 var attributes = Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(AssemblyDescriptionAttribute), false);
                 if (attributes.Length == 0)
                 {
@@ -43,10 +41,8 @@ namespace Dzmac.Forms
             }
         }
 
-        public string AssemblyProduct
-        {
-            get
-            {
+        public string AssemblyProduct {
+            get {
                 var attributes = Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(AssemblyProductAttribute), false);
                 if (attributes.Length == 0)
                 {
@@ -58,10 +54,8 @@ namespace Dzmac.Forms
             }
         }
 
-        public string AssemblyCopyright
-        {
-            get
-            {
+        public string AssemblyCopyright {
+            get {
                 var attributes = Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(AssemblyCopyrightAttribute), false);
                 if (attributes.Length == 0)
                 {

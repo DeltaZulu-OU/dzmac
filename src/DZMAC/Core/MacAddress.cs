@@ -22,12 +22,12 @@ namespace Dzmac.Core
         ///     Should be uppercase
         ///     Should not contain anything other than hexadecimal digits
         /// </summary>
-        private static readonly Regex _macAddressPattern = new Regex("^[0-9A-F]{12}$", RegexOptions.Compiled);
+        private static readonly Regex _macAddressPattern = new Regex("^[0-9A-F]{12}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
         /// <summary>
         ///     Internally we keep the address with no puncuation marks.
         /// </summary>
-        private string _macAddress;
+        private readonly string _macAddress;
 
         /// <summary>
         ///     Create an instance of <see cref="MacAddress"/> using a string.
@@ -35,7 +35,7 @@ namespace Dzmac.Core
         /// <param name="macAddress">Mac address with no punctuation marks.</param>
         /// <exception cref="ArgumentNullException"></exception>
         /// <exception cref="ArgumentException"></exception>
-        public MacAddress(string? macAddress)
+        public MacAddress(string macAddress)
         {
             if (macAddress is null)
             {
@@ -86,7 +86,9 @@ namespace Dzmac.Core
             // Set second bit to 1
             bytes[0] = (byte)(bytes[0] | 0x02);
             // Set first bit to 0
+#pragma warning disable S4143
             bytes[0] = (byte)(bytes[0] & 0xfe);
+#pragma warning restore S4143
 
             return new MacAddress(MacToString(bytes));
         }
@@ -96,14 +98,14 @@ namespace Dzmac.Core
         /// </summary>
         /// <param name="oui">OUI of the vendor</param>
         /// <returns>A MAC address with the specified OUI.</returns>
-        public static MacAddress GetNewMac(string? oui)
+        public static MacAddress GetNewMac(string oui)
         {
             if (oui is null)
             {
                 throw new ArgumentNullException(nameof(oui));
             }
 
-            if (oui.Length != 6 || !Regex.IsMatch(oui, "^[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant))
+            if (oui.Length != 6 || !Regex.IsMatch(oui, "^[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromSeconds(1)))
             {
                 throw new ArgumentException($"OUI must be exactly 6 hex characters, got '{oui}'.", nameof(oui));
             }
@@ -149,28 +151,6 @@ namespace Dzmac.Core
         /// <returns>The MAC address as <see cref="string"/> without delimiters.</returns>
         public static string MacToString(byte[] macAsBytes) => BitConverter.ToString(macAsBytes).Replace("-", string.Empty).ToUpper();
 
-        public static bool operator !=(MacAddress obj1, MacAddress obj2) => !(obj1 == obj2);
-
-        public static bool operator ==(MacAddress obj1, MacAddress obj2)
-        {
-            if (ReferenceEquals(obj1, obj2))
-            {
-                return true;
-            }
-
-            if (obj1 is null)
-            {
-                return false;
-            }
-
-            if (obj2 is null)
-            {
-                return false;
-            }
-
-            return obj1.Equals(obj2);
-        }
-
         public override bool Equals(object obj) => obj is MacAddress macAddress && Equals(macAddress);
 
         public override int GetHashCode() => _macAddress.GetHashCode();
@@ -196,9 +176,9 @@ namespace Dzmac.Core
         /// </summary>
         public string ToString(MacDelimiter delimiter) => delimiter switch
         {
-            MacDelimiter.Dash  => FormatMac('-'),
+            MacDelimiter.Dash => FormatMac('-'),
             MacDelimiter.Colon => FormatMac(':'),
-            _                  => _macAddress
+            _ => _macAddress
         };
 
         private string FormatMac(char sep) =>

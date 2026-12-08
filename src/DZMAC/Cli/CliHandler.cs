@@ -147,7 +147,7 @@ namespace Dzmac.Cli
             }
             else
             {
-                mac = new MacAddress(macOperation.MacAddress);
+                mac = new MacAddress(macOperation.MacAddress!);
             }
 
             if (macOperation.Force02)

@@ -9,8 +9,7 @@ namespace Dzmac.Tests
         [TestMethod]
         public void BuildReport_ShouldIncludeHeader_AndKeyFields()
         {
-            var sut = new TextNetworkReportBuilder();
-            var generatedAt = new DateTime(2026, 4, 18, 9, 30, 15);
+            var generatedAt = new DateTime(2026, 4, 18, 9, 30, 15, DateTimeKind.Local);
             var entries = new List<NetworkReportEntry>
             {
                 new NetworkReportEntry
@@ -36,7 +35,7 @@ namespace Dzmac.Tests
                 }
             };
 
-            var report = sut.BuildReport(entries, generatedAt, "1.2.3");
+            var report = TextNetworkReportBuilder.BuildReport(entries, generatedAt, "1.2.3");
 
             StringAssert.Contains(report, "dzmac MAC Address Changer v1.2.3");
             StringAssert.Contains(report, $"Date: {generatedAt.ToString("dddd, MMMM d, yyyy  HH:mm:ss", CultureInfo.InvariantCulture)}");
@@ -51,7 +50,6 @@ namespace Dzmac.Tests
         [TestMethod]
         public void BuildReport_ShouldUseSafeDefaults_ForMissingValues()
         {
-            var sut = new TextNetworkReportBuilder();
             var entries = new List<NetworkReportEntry>
             {
                 new NetworkReportEntry
@@ -72,7 +70,7 @@ namespace Dzmac.Tests
                 }
             };
 
-            var report = sut.BuildReport(entries, new DateTime(2026, 4, 18, 11, 0, 0), "9.9.9");
+            var report = TextNetworkReportBuilder.BuildReport(entries, new DateTime(2026, 4, 18, 11, 0, 0, DateTimeKind.Local), "9.9.9");
 
             StringAssert.Contains(report, "Connection Name                         N/A");
             StringAssert.Contains(report, "Device Name                             N/A");

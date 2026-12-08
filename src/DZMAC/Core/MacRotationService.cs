@@ -35,7 +35,7 @@ namespace Dzmac.Core
         private const int AttemptWatchdogTimeoutMs = 20000;
         private static readonly string[] LaaPrefixes = { "02", "06", "0A", "0E" };
 
-        public static (bool Success, string Message) TryRotateMac(NetworkAdapter? adapter, MacAddress? target, bool persistOriginalRecord, IProgress<string>? progress, bool allowCompatiblePrefixRetry = true)
+        public static (bool Success, string Message) TryRotateMac(NetworkAdapter adapter, MacAddress target, bool persistOriginalRecord, IProgress<string> progress, bool allowCompatiblePrefixRetry = true)
         {
             if (adapter is null)
             {
@@ -171,7 +171,7 @@ namespace Dzmac.Core
 
             progress.Report("Verifying MAC change...");
             var liveMac = adapter.GetLiveLinkAddress();
-            if (liveMac is not null && liveMac.Equals(target))
+            if (liveMac?.Equals(target) == true)
             {
                 return new MacApplyResult(true, "OK", MacApplyResultCode.Ok);
             }
@@ -196,6 +196,5 @@ namespace Dzmac.Core
 
             progress.Report("Change failed. Reverted to factory settings.");
         }
-
     }
 }

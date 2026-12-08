@@ -38,10 +38,9 @@ namespace Dzmac.Core
 
     internal sealed class ConfigReader : IAppSettings
     {
-        private static readonly ConfigReader _instance = new ConfigReader();
         private readonly Dictionary<string, SettingDefinition> _definitions;
 
-        public static ConfigReader Current => _instance;
+        public static ConfigReader Current { get; } = new ConfigReader();
 
         private ConfigReader()
         {
@@ -138,7 +137,7 @@ namespace Dzmac.Core
             }
         }
 
-        private bool TryResolveValue(SettingDefinition definition, out string value)
+        private static bool TryResolveValue(SettingDefinition definition, out string value)
         {
             var canonical = ConfigurationManager.AppSettings[definition.Key];
             if (!string.IsNullOrWhiteSpace(canonical))

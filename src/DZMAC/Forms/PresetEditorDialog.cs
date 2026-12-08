@@ -14,10 +14,12 @@ namespace Dzmac.Forms
 
         public PresetEditorDialog(string title, TpfPreset? seed, bool startBlank = false)
         {
+#pragma warning disable RCS1256 // Invalid argument null check
             if (seed is null)
             {
                 throw new ArgumentNullException(nameof(seed));
             }
+#pragma warning restore RCS1256 // Invalid argument null check
 
             _workingCopy = ClonePreset(seed);
 
@@ -83,8 +85,7 @@ namespace Dzmac.Forms
 
         private void HookGridEvents(DataGridView grid)
         {
-            grid.CellMouseDown += (_, e) =>
-            {
+            grid.CellMouseDown += (_, e) => {
                 if (e.RowIndex >= 0 && e.Button == MouseButtons.Right)
                 {
                     grid.ClearSelection();
@@ -98,7 +99,7 @@ namespace Dzmac.Forms
             grid.CellValueChanged += (_, __) => RefreshIpv4GroupCaptions();
         }
 
-        private ContextMenuStrip CreateGridMenu(DataGridView grid, string noun)
+        private static ContextMenuStrip CreateGridMenu(DataGridView grid, string noun)
         {
             var menu = new ContextMenuStrip();
             var addItem = new ToolStripMenuItem($"Add {noun}");
@@ -114,8 +115,7 @@ namespace Dzmac.Forms
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(copyItem);
 
-            menu.Opening += (_, __) =>
-            {
+            menu.Opening += (_, __) => {
                 var hasSelection = GetSelectedRow(grid) is not null;
                 addItem.Enabled = grid.Enabled && grid.Rows.Count == 0;
                 removeItem.Enabled = grid.Enabled && hasSelection;
@@ -182,7 +182,7 @@ namespace Dzmac.Forms
                 return grid.SelectedRows[0];
             }
 
-            if (grid.CurrentRow is not null && !grid.CurrentRow.IsNewRow)
+            if (grid.CurrentRow?.IsNewRow == false)
             {
                 return grid.CurrentRow;
             }
@@ -200,13 +200,16 @@ namespace Dzmac.Forms
                 case TpfMacMode.Random:
                     _useRandomMacRadio!.Checked = true;
                     break;
+
                 case TpfMacMode.RandomWith02:
                     _useRandom02MacRadio!.Checked = true;
                     break;
+
                 case TpfMacMode.Custom:
                     _useCustomMacRadio!.Checked = true;
                     _customMacTextBox!.Text = preset.CustomMac ?? string.Empty;
                     break;
+
                 default:
                     _useOriginalMacRadio!.Checked = true;
                     break;
@@ -214,8 +217,8 @@ namespace Dzmac.Forms
 
             var ipv4 = preset.Ipv4;
             _includeIpv4CheckBox!.Checked = ipv4?.Enabled == true;
-            _dhcpIpv4CheckBox!.Checked = ipv4 is not null && ipv4.Enabled && !ipv4.IsStatic;
-            _ipv4AddressCheckBox!.Checked = ipv4 is not null && ipv4.Enabled && ipv4.IsStatic;
+            _dhcpIpv4CheckBox!.Checked = ipv4?.Enabled == true && !ipv4.IsStatic;
+            _ipv4AddressCheckBox!.Checked = ipv4?.Enabled == true && ipv4.IsStatic;
             _ipv4GatewayCheckBox!.Checked = ipv4?.GatewayEnabled == true;
             _ipv4DnsCheckBox!.Checked = ipv4?.DnsEnabled == true;
             SetSingleRow(_ipv4AddressGrid, ipv4?.Address, ipv4?.SubnetMask);
@@ -292,7 +295,7 @@ namespace Dzmac.Forms
             _useRandom02MacRadio!.Enabled = macEnabled;
             _useOriginalMacRadio!.Enabled = macEnabled;
             _useCustomMacRadio!.Enabled = macEnabled;
-            _customMacTextBox!.Enabled = macEnabled && _useCustomMacRadio!.Checked;
+            _customMacTextBox!.Enabled = macEnabled && _useCustomMacRadio.Checked;
         }
 
         private void RefreshIpv4ControlState()
@@ -300,19 +303,19 @@ namespace Dzmac.Forms
             var include = _includeIpv4CheckBox!.Checked;
             _dhcpIpv4CheckBox!.Enabled = include;
 
-            var useDhcp = include && _dhcpIpv4CheckBox!.Checked;
+            var useDhcp = include && _dhcpIpv4CheckBox.Checked;
             _ipv4AddressCheckBox!.Enabled = include && !useDhcp;
             _ipv4GatewayCheckBox!.Enabled = include && !useDhcp;
             _ipv4DnsCheckBox!.Enabled = include;
 
-            var useStaticAddress = include && !useDhcp && _ipv4AddressCheckBox!.Checked;
+            var useStaticAddress = include && !useDhcp && _ipv4AddressCheckBox.Checked;
             _ipv4AddressGroup!.Enabled = useStaticAddress;
             _ipv4AddressGrid!.Enabled = useStaticAddress;
 
-            var useGateway = include && !useDhcp && _ipv4GatewayCheckBox!.Checked;
+            var useGateway = include && !useDhcp && _ipv4GatewayCheckBox.Checked;
             _ipv4GatewayGroup!.Enabled = useGateway;
             _ipv4GatewayGrid!.Enabled = useGateway;
-            var useDns = include && _ipv4DnsCheckBox!.Checked;
+            var useDns = include && _ipv4DnsCheckBox.Checked;
             _ipv4DnsGroup!.Enabled = useDns;
             _ipv4DnsGrid!.Enabled = useDns;
 
@@ -336,7 +339,7 @@ namespace Dzmac.Forms
             if (name.Length == 0)
             {
                 MessageBox.Show("Preset name is required.", "Preset", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                _presetNameTextBox!.Focus();
+                _presetNameTextBox.Focus();
                 return;
             }
 
@@ -346,7 +349,7 @@ namespace Dzmac.Forms
                 if (!MacAddress.IsValidMac(normalizedMac))
                 {
                     MessageBox.Show("Custom MAC address is invalid.", "Preset", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    _customMacTextBox!.Focus();
+                    _customMacTextBox.Focus();
                     return;
                 }
 
@@ -425,7 +428,7 @@ namespace Dzmac.Forms
         private static bool TryValidateIpv4Settings(TpfIpv4Settings ipv4, out string error)
         {
             error = string.Empty;
-            if (ipv4 is null || !ipv4.Enabled)
+            if (ipv4?.Enabled != true)
             {
                 return true;
             }

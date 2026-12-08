@@ -9,7 +9,6 @@ using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
-
 namespace Dzmac.Core
 {
     internal sealed class AdapterIpv4Address
@@ -53,7 +52,7 @@ namespace Dzmac.Core
         private static readonly MacAddress UnknownMacAddress = new MacAddress("000000000000");
         private static readonly HashSet<int> StandardSuccessCodes = new HashSet<int> { 0, 1 };
 
-        private static readonly Regex _adapterNumberPattern = new Regex("\\\"(\\d+)\\\"$");
+        private static readonly Regex _adapterNumberPattern = new Regex("\\\"(\\d+)\\\"$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
         private readonly VendorList? _manager;
         private readonly NetworkInterface _networkInterface;
@@ -99,10 +98,8 @@ namespace Dzmac.Core
         /// <summary>
         ///     Gets the adapter manufacturer from WMI.
         /// </summary>
-        public string DeviceManufacturer
-        {
-            get
-            {
+        public string DeviceManufacturer {
+            get {
                 EnsureWmiObjects();
                 if (_adapter is null)
                 {
@@ -123,10 +120,8 @@ namespace Dzmac.Core
         /// <summary>
         ///     Gets if the adapter is enabled or not.
         /// </summary>
-        public bool Enabled
-        {
-            get
-            {
+        public bool Enabled {
+            get {
                 EnsureWmiObjects();
                 return _enabled ?? false;
             }
@@ -135,10 +130,8 @@ namespace Dzmac.Core
         /// <summary>
         ///     Gets the Win32 Plug and Play device ID of the logical device.
         /// </summary>
-        public string HardwareId
-        {
-            get
-            {
+        public string HardwareId {
+            get {
                 EnsureWmiObjects();
                 return _hardwareId ?? string.Empty;
             }
@@ -147,10 +140,8 @@ namespace Dzmac.Core
         /// <summary>
         ///     Gets if the network adapter has DHCP for IPv4 enabled
         /// </summary>
-        public bool IsDhcpEnabled
-        {
-            get
-            {
+        public bool IsDhcpEnabled {
+            get {
                 try
                 {
                     return _networkInterface.GetIPProperties().GetIPv4Properties().IsDhcpEnabled;
@@ -597,7 +588,7 @@ namespace Dzmac.Core
                 {
                     return null;
                 }
-                
+
                 return new MacAddress(MacAddress.MacToString(physicalAddressBytes));
             }
             catch
@@ -991,7 +982,7 @@ namespace Dzmac.Core
             }
         }
 
-        private int SafeConvertToInt(object obj)
+        private static int SafeConvertToInt(object obj)
         {
             try
             {
@@ -1082,15 +1073,12 @@ namespace Dzmac.Core
             try
             {
                 var props = _networkInterface.GetIPProperties();
-                foreach (var gatewayAddress in props.GatewayAddresses)
+                foreach (var gatewayAddress in props.GatewayAddresses.Where(gatewayAddress => gatewayAddress.Address.AddressFamily == family))
                 {
-                    if (gatewayAddress.Address.AddressFamily == family)
+                    var normalizedAddress = NormalizeIpAddress(gatewayAddress.Address);
+                    if (!gateways.Any(g => string.Equals(g, normalizedAddress, StringComparison.OrdinalIgnoreCase)))
                     {
-                        var normalizedAddress = NormalizeIpAddress(gatewayAddress.Address);
-                        if (!gateways.Any(g => string.Equals(g, normalizedAddress, StringComparison.OrdinalIgnoreCase)))
-                        {
-                            gateways.Add(normalizedAddress);
-                        }
+                        gateways.Add(normalizedAddress);
                     }
                 }
             }

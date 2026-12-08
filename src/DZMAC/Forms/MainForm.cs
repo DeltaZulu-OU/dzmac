@@ -35,10 +35,12 @@ namespace Dzmac.Forms
         private const int performanceRefreshMs = 1000;
         private const int vendorComboBatchSize = 200;
         private const int vendorComboLoadAheadThreshold = 20;
+        private const string adapterLogSource = "adapter";
+        private const string filters = "TPF Preset Files (*.tpf)|*.tpf|All Files (*.*)|*.*";
+        private const string targetStateLogSource = "targetState";
         private readonly ToolTip _connectionDetailsTooltip;
         private readonly VendorList _vm;
         private readonly AdapterAdminService _adminService;
-        private readonly TextNetworkReportBuilder _networkReportBuilder;
         private readonly object _performanceBufferSync = new object();
         private readonly System.Windows.Forms.Timer _loadingProgressTimer;
         private readonly System.Windows.Forms.Timer _performanceTimer;
@@ -81,7 +83,6 @@ namespace Dzmac.Forms
         {
             _vm = new VendorList();
             _adminService = new AdapterAdminService();
-            _networkReportBuilder = new TextNetworkReportBuilder();
             _connectionDetailsTooltip = new ToolTip();
             _startupPresetPath = startupPresetPath;
             InitializeComponent();
@@ -96,7 +97,7 @@ namespace Dzmac.Forms
             _performanceTimer.Tick += PerformanceTimer_Tick;
 
             InfoTabs!.SelectedIndexChanged += InfoTabs_SelectedIndexChanged;
-            Shown += MainForm_ShownAsync;
+            Shown += MainForm_Shown;
             ConnectionsGrid!.EmptyListMsg = Resources.StatusNoAdaptersLoaded;
             VendorComboBox!.Enabled = false;
             VendorComboBox.DropDown += VendorComboBox_DropDown;
@@ -187,7 +188,7 @@ namespace Dzmac.Forms
 
             try
             {
-                var updateResult = await Task.Run(() => MacRotationService.TryRotateMac(selected.Adapter, target, persistOriginalMacRecord, progress, allowCompatiblePrefixRetry: allowCompatiblePrefixRetry));
+                var updateResult = await Task.Run(() => MacRotationService.TryRotateMac(selected.Adapter, target, persistOriginalMacRecord, progress, allowCompatiblePrefixRetry: allowCompatiblePrefixRetry), _refreshCancellation!.Token);
                 if (updateResult.Success)
                 {
                     var successMessage = updateResult.Message == "OK"
@@ -203,7 +204,7 @@ namespace Dzmac.Forms
             }
             catch (Exception ex)
             {
-                MainStatusBar!.Text = Resources.Failure_Title;
+                MainStatusBar.Text = Resources.Failure_Title;
                 _ = MessageBox.Show(ex.Message, Resources.MacAddressChange_Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
@@ -251,7 +252,7 @@ namespace Dzmac.Forms
 
             var selected = _selected;
             var selectedAdapterName = selected.Name;
-            Diagnostics.Info("adapter_registry_delete_requested", ("adapter", selectedAdapterName));
+            Diagnostics.Info("adapter_registry_delete_requested", (adapterLogSource, selectedAdapterName));
             var confirmResult = MessageBox.Show(
                 $"Are you sure you want to delete '{selectedAdapterName}' from the registry?\n\nThis can make Windows reinstall the adapter after a reboot or hardware re-scan.",
                 Resources.ConfirmRegistryDelete_Title,
@@ -261,7 +262,7 @@ namespace Dzmac.Forms
             if (confirmResult != DialogResult.Yes)
             {
                 MainStatusBar!.Text = $"Registry delete canceled for {selectedAdapterName}.";
-                Diagnostics.Info("adapter_registry_delete_cancelled", ("adapter", selectedAdapterName));
+                Diagnostics.Info("adapter_registry_delete_cancelled", (adapterLogSource, selectedAdapterName));
                 return;
             }
 
@@ -269,15 +270,15 @@ namespace Dzmac.Forms
             var result = _adminService.DeleteAdapterFromRegistry(selected.Adapter);
             if (result.IsSuccess)
             {
-                MainStatusBar!.Text = $"Deleted {selectedAdapterName} from registry.";
-                Diagnostics.Info("adapter_registry_delete_succeeded", ("adapter", selectedAdapterName));
+                MainStatusBar.Text = $"Deleted {selectedAdapterName} from registry.";
+                Diagnostics.Info("adapter_registry_delete_succeeded", (adapterLogSource, selectedAdapterName));
                 _ = MessageBox.Show(Resources.AdapterRegistryDeleteSuccess, Resources.DeleteAdapter_Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _ = RefreshConnectionsBackground();
                 return;
             }
 
             MainStatusBar.Text = $"Failed to delete {selectedAdapterName} from registry.";
-            Diagnostics.Warning("adapter_registry_delete_failed", result.Message, ("adapter", selectedAdapterName), ("operationCode", result.Code.ToString()));
+            Diagnostics.Warning("adapter_registry_delete_failed", result.Message, (adapterLogSource, selectedAdapterName), ("operationCode", result.Code.ToString()));
             _ = MessageBox.Show(
                 $"Failed to delete network adapter from registry.\n\n{result.Message}",
                 Resources.DeleteAdapterFailed_Title,
@@ -296,7 +297,7 @@ namespace Dzmac.Forms
             {
                 if (_adminService.SetDhcpEnabled(_selected.Adapter, false).IsSuccess)
                 {
-                    DhcpEnabledItem!.Checked = false;
+                    DhcpEnabledItem.Checked = false;
                 }
             }
             else
@@ -366,7 +367,7 @@ namespace Dzmac.Forms
 
             using var saveDialog = new SaveFileDialog
             {
-                Filter = "TPF Preset Files (*.tpf)|*.tpf|All Files (*.*)|*.*",
+                Filter = filters,
                 DefaultExt = "tpf",
                 AddExtension = true,
                 FileName = System.IO.Path.GetFileName(_currentPresetFilePath)
@@ -410,7 +411,9 @@ namespace Dzmac.Forms
             try
             {
                 var report = BuildTextReport();
+#pragma warning disable SEC0116 // Path Tampering Unvalidated File Path
                 System.IO.File.WriteAllText(dialog.FileName, report, Encoding.UTF8);
+#pragma warning restore SEC0116 // Path Tampering Unvalidated File Path
                 MainStatusBar!.Text = $"Report exported: {dialog.FileName}";
             }
             catch (Exception ex)
@@ -420,13 +423,17 @@ namespace Dzmac.Forms
             }
         }
 
+#pragma warning disable S1075
+
         private void HelpTopicsItem_Click(object sender, EventArgs e) => VisitUrl("https://github.com/DeltaZulu-OU/dzmac/wiki/Help");
+
+#pragma warning restore S1075
 
         private void ImportPresetItem_Click(object sender, EventArgs e)
         {
             using var openDialog = new OpenFileDialog
             {
-                Filter = "TPF Preset Files (*.tpf)|*.tpf|All Files (*.*)|*.*",
+                Filter = filters,
                 DefaultExt = "tpf",
                 CheckFileExists = true
             };
@@ -516,13 +523,13 @@ namespace Dzmac.Forms
             _vm?.Dispose();
         }
 
-        private void MainForm_LoadAsync(object sender, EventArgs e)
+        private void MainForm_Load(object sender, EventArgs e)
         {
             ShowSpeedInKBytesPerSecItem!.Checked = Settings.Default.ShowSpeedInKBytesPerSec;
             ShowAllAdaptersItem!.Checked = Settings.Default.ShowAllAdapters;
         }
 
-        private void MainForm_ShownAsync(object sender, EventArgs e)
+        private void MainForm_Shown(object sender, EventArgs e)
         {
             if (_isStartupInitialized)
             {
@@ -563,7 +570,7 @@ namespace Dzmac.Forms
             var selectedAdapterName = selectedDetail.Name;
             MainStatusBar!.Text = $"{inProgressText} {selectedAdapterName}...";
 
-            var operationResult = await Task.Run(() => action());
+            var operationResult = await Task.Run(() => action(), _refreshCancellation!.Token);
             var operationMessage = operationResult.Message;
 
             if (operationResult.IsSuccess)
@@ -626,7 +633,7 @@ namespace Dzmac.Forms
         {
             using var openDialog = new OpenFileDialog
             {
-                Filter = "TPF Preset Files (*.tpf)|*.tpf|All Files (*.*)|*.*",
+                Filter = filters,
                 DefaultExt = "tpf",
                 CheckFileExists = true
             };
@@ -665,7 +672,7 @@ namespace Dzmac.Forms
                 return;
             }
 
-            var randomMac = _selected.GetRandom(randomVendor.Oui);
+            var randomMac = NetworkConnection.GetRandom(randomVendor.Oui);
 
             var matchedVendor = _vm.FindByMac(randomMac, _locallyAdministered);
             var vendorDisplayName = matchedVendor?.VendorName ?? randomVendor.VendorName;
@@ -737,7 +744,7 @@ namespace Dzmac.Forms
 
             try
             {
-                var resetResult = await Task.Run(() => _adminService.ResetRegistryMac(selected.Adapter));
+                var resetResult = await Task.Run(() => _adminService.ResetRegistryMac(selected.Adapter), _refreshCancellation!.Token);
                 if (resetResult.IsSuccess)
                 {
                     MainStatusBar.Text = $"Restored original MAC address for {selected.Name}.";
@@ -745,8 +752,8 @@ namespace Dzmac.Forms
 
                     if (reenableOnChange)
                     {
-                        _ = await Task.Run(() => _adminService.SetAdapterEnabled(selected.Adapter, false));
-                        _ = await Task.Run(() => _adminService.SetAdapterEnabled(selected.Adapter, true));
+                        _ = await Task.Run(() => _adminService.SetAdapterEnabled(selected.Adapter, false), _refreshCancellation.Token);
+                        _ = await Task.Run(() => _adminService.SetAdapterEnabled(selected.Adapter, true), _refreshCancellation.Token);
                     }
 
                     _ = RefreshConnectionsBackground();
@@ -759,7 +766,7 @@ namespace Dzmac.Forms
             }
             catch (Exception ex)
             {
-                MainStatusBar!.Text = Resources.Failure_Title;
+                MainStatusBar.Text = Resources.Failure_Title;
                 _ = MessageBox.Show(ex.Message, Resources.MacAddressRestore_Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
@@ -772,7 +779,7 @@ namespace Dzmac.Forms
         {
             using var saveDialog = new SaveFileDialog
             {
-                Filter = "TPF Preset Files (*.tpf)|*.tpf|All Files (*.*)|*.*",
+                Filter = filters,
                 DefaultExt = "tpf",
                 AddExtension = true,
                 FileName = System.IO.Path.GetFileName(_currentPresetFilePath)
@@ -870,10 +877,14 @@ namespace Dzmac.Forms
         private void WikiLink_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
             WikiLink!.LinkVisited = true;
-            VisitUrl("https://github.com/DeltaZulu-OU/dzmac/wiki/Help#why-does-setting-the-first-octet-to-02-help-with-some-wi-fi-mac-changes");
+#pragma warning disable S1075
+            const string Url = "https://github.com/DeltaZulu-OU/dzmac/wiki/Help#why-does-setting-the-first-octet-to-02-help-with-some-wi-fi-mac-changes";
+#pragma warning restore S1075
+            VisitUrl(Url);
         }
 
         private void ZeroTwoCheckBox_CheckedChanged(object sender, EventArgs e) => _locallyAdministered = ZeroTwoCheckBox!.Checked;
+
         #endregion EventHandlers
 
         #region Private Methods
@@ -900,11 +911,14 @@ namespace Dzmac.Forms
         {
             try
             {
+#pragma warning disable S4036, SEC0031 // Command Injection Process Start
                 _ = Process.Start(new ProcessStartInfo
                 {
                     FileName = "ncpa.cpl",
                     UseShellExecute = true
                 });
+#pragma warning restore SEC0031 // Command Injection Process Start
+#pragma warning restore S4036
             }
             catch (Exception ex)
             {
@@ -940,7 +954,9 @@ namespace Dzmac.Forms
         {
             try
             {
+#pragma warning disable SEC0031 // Command Injection Process Start
                 _ = Process.Start(url);
+#pragma warning restore SEC0031 // Command Injection Process Start
             }
             catch
             {
@@ -987,20 +1003,20 @@ namespace Dzmac.Forms
             }
 
             SetConnectionDetailValue(ConnectionValueTextbox, _selected!.Name);
-            SetConnectionDetailValue(DeviceValueTextbox, _selected!.Device);
-            SetConnectionDetailValue(HardwareIdValueTextbox, _selected!.HardwareId);
-            SetConnectionDetailValue(ConfigIdValueTextbox, _selected!.ConfigId);
-            SetConnectionDetailValue(Ipv4ValueTextbox, _selected!.IPv4Status);
-            SetConnectionDetailValue(Ipv6ValueTextbox, _selected!.IPv6Status);
-            SetConnectionDetailValue(OriginalMacValueTextbox, _selected!.OriginalMac);
-            SetConnectionDetailValue(OriginalMacVendorTextbox, _selected!.OriginalVendor);
-            SetConnectionDetailValue(ActiveMacValueTextbox, _selected!.ActiveMac);
-            SetConnectionDetailValue(ActiveMacVendorTextbox, _selected!.ActiveVendor);
-            DhcpEnabledItem!.Checked = _selected!.IsDhcpEnabled;
+            SetConnectionDetailValue(DeviceValueTextbox, _selected.Device);
+            SetConnectionDetailValue(HardwareIdValueTextbox, _selected.HardwareId);
+            SetConnectionDetailValue(ConfigIdValueTextbox, _selected.ConfigId);
+            SetConnectionDetailValue(Ipv4ValueTextbox, _selected.IPv4Status);
+            SetConnectionDetailValue(Ipv6ValueTextbox, _selected.IPv6Status);
+            SetConnectionDetailValue(OriginalMacValueTextbox, _selected.OriginalMac);
+            SetConnectionDetailValue(OriginalMacVendorTextbox, _selected.OriginalVendor);
+            SetConnectionDetailValue(ActiveMacValueTextbox, _selected.ActiveMac);
+            SetConnectionDetailValue(ActiveMacVendorTextbox, _selected.ActiveVendor);
+            DhcpEnabledItem!.Checked = _selected.IsDhcpEnabled;
             BindIpAddressDetails();
             if (IsPerformanceTabVisible())
             {
-                RestartPerformanceMonitoring(_selected!.ConfigId);
+                RestartPerformanceMonitoring(_selected.ConfigId);
             }
             UpdateSelectionState();
         }
@@ -1137,7 +1153,7 @@ namespace Dzmac.Forms
             var (macApplied, macError) = await Task.Run(() => {
                 var success = TryApplyPresetMac(selectedPreset, selectedConnection, progress, out var error);
                 return (success, error);
-            });
+            }, _refreshCancellation!.Token);
 
             if (!macApplied)
             {
@@ -1149,7 +1165,7 @@ namespace Dzmac.Forms
             var (ipv4Applied, ipv4Error) = await Task.Run(() => {
                 var success = TryApplyPresetIpv4(selectedPreset.Ipv4, selectedConnection, out var error);
                 return (success, error);
-            });
+            }, _refreshCancellation!.Token);
 
             if (!ipv4Applied)
             {
@@ -1177,6 +1193,7 @@ namespace Dzmac.Forms
                     }
 
                     return true;
+
                 case TpfMacMode.Custom:
                     var normalized = (preset.CustomMac ?? string.Empty).Replace("-", string.Empty).Replace(":", string.Empty);
                     if (!MacAddress.IsValidMac(normalized))
@@ -1186,10 +1203,13 @@ namespace Dzmac.Forms
                     }
 
                     return TryRotateMac(selectedConnection, new MacAddress(normalized), progress, out error, allowCompatiblePrefixRetry: false);
+
                 case TpfMacMode.Random:
                     return TryApplyRandomMac(selectedConnection, useLocallyAdministeredFirstOctet: false, progress, out error);
+
                 case TpfMacMode.RandomWith02:
                     return TryApplyRandomMac(selectedConnection, useLocallyAdministeredFirstOctet: true, progress, out error);
+
                 default:
                     error = $"Unsupported MAC mode: 0x{(byte)preset.MacMode:X2}";
                     return false;
@@ -1209,7 +1229,7 @@ namespace Dzmac.Forms
                 return false;
             }
 
-            var randomMac = selectedConnection.GetRandom(randomVendor.Oui);
+            var randomMac = NetworkConnection.GetRandom(randomVendor.Oui);
             if (useLocallyAdministeredFirstOctet)
             {
                 randomMac = randomMac.AsLocallyAdministered();
@@ -1234,7 +1254,7 @@ namespace Dzmac.Forms
         private bool TryApplyPresetIpv4(TpfIpv4Settings? ipv4, NetworkConnection selectedConnection, out string error)
         {
             error = string.Empty;
-            if (ipv4 is null || !ipv4.Enabled)
+            if (ipv4?.Enabled != true)
             {
                 return true;
             }
@@ -1467,8 +1487,8 @@ namespace Dzmac.Forms
 
         private string BuildTextReport()
         {
-            var entries = NetworkConnections.Select(connection => ToReportEntry(connection)).ToList();
-            return _networkReportBuilder.BuildReport(entries, DateTime.Now, Application.ProductVersion);
+            var entries = NetworkConnections!.ConvertAll(connection => ToReportEntry(connection));
+            return TextNetworkReportBuilder.BuildReport(entries, DateTime.Now, Application.ProductVersion);
         }
 
         private static NetworkReportEntry ToReportEntry(NetworkConnection connection)
@@ -1518,7 +1538,7 @@ namespace Dzmac.Forms
                 var map = await Task.Run(() => NetworkInterface
                         .GetAllNetworkInterfaces()
                         .GroupBy(nic => nic.Id)
-                        .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase));
+                        .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase), _refreshCancellation!.Token);
 
                 _networkInterfacesById = new ReadOnlyDictionary<string, NetworkInterface>(map);
             }
@@ -1543,9 +1563,7 @@ namespace Dzmac.Forms
 
             try
             {
-                await Task.Run(() => {
-                    _ = _vm.Count;
-                });
+                await Task.Run(() => _ = _vm.Count, _vendorRefreshCancellation!.Token);
                 if (IsDisposed)
                 {
                     return;
@@ -1604,7 +1622,7 @@ namespace Dzmac.Forms
                 _vendorComboItems ??= await Task.Run(() => _vm
                         .OrderBy(v => v.Oui, StringComparer.OrdinalIgnoreCase)
                         .ThenBy(v => v.VendorName, StringComparer.Ordinal)
-                        .ToList());
+                        .ToList(), _vendorRefreshCancellation!.Token);
 
                 if (IsDisposed)
                 {
@@ -1657,7 +1675,7 @@ namespace Dzmac.Forms
                 var batch = await Task.Run(() => _vendorComboItems
                     .Skip(startIndex)
                     .Take(vendorComboBatchSize)
-                    .ToArray());
+                    .ToArray(), _vendorRefreshCancellation!.Token);
                 if (batch.Length == 0)
                 {
                     return;
@@ -1769,12 +1787,10 @@ namespace Dzmac.Forms
                 return Task.CompletedTask;
             }
 
-            return _adapterOperations.RunAsync(async () =>
-            {
+            return _adapterOperations.RunAsync(async () => {
                 UpdateSelectionState();
                 await operation();
-            }, async refreshPending =>
-            {
+            }, async refreshPending => {
                 if (!IsDisposed && !Disposing)
                 {
                     if (refreshPending)
@@ -1822,7 +1838,7 @@ namespace Dzmac.Forms
                         .ToList();
                     cancellationToken.ThrowIfCancellationRequested();
 
-                    return adapters.Select(adapter => new NetworkConnection(adapter, showSpeedInKBytesPerSec, _adminService)).ToList();
+                    return adapters.ConvertAll(adapter => new NetworkConnection(adapter, showSpeedInKBytesPerSec, _adminService));
                 }, cancellationToken);
 
                 if (cancellationToken.IsCancellationRequested || IsDisposed)
@@ -1961,12 +1977,9 @@ namespace Dzmac.Forms
             bindingValid = true;
             if (previous is not null)
             {
-                foreach (var model in previous)
+                foreach (var model in previous.Where(model => !retained.Contains(model)))
                 {
-                    if (!retained.Contains(model))
-                    {
-                        model.Dispose();
-                    }
+                    model.Dispose();
                 }
             }
 
@@ -1986,7 +1999,7 @@ namespace Dzmac.Forms
             {
                 _loadingPanel!.Visible = true;
                 _loadingProgressBar!.Value = _loadingProgressBar.Minimum;
-                if (_loadingProgressTimer is not null && !_loadingProgressTimer.Enabled)
+                if (_loadingProgressTimer?.Enabled == false)
                 {
                     _loadingProgressTimer.Start();
                 }
@@ -2002,7 +2015,7 @@ namespace Dzmac.Forms
             else
             {
                 _loadingPanel!.Visible = false;
-                if (_loadingProgressTimer is not null && _loadingProgressTimer.Enabled)
+                if (_loadingProgressTimer?.Enabled == true)
                 {
                     _loadingProgressTimer.Stop();
                 }
@@ -2068,14 +2081,11 @@ namespace Dzmac.Forms
             RestoreMacButton!.Enabled = enableActions;
             RandomMacButton!.Enabled = enableActions && _isVendorListReady;
             DhcpEnabledItem!.Enabled = enableActions;
-            DhcpRenewIpItem!.Enabled = enableActions && _selected is not null && _selected.IsDhcpEnabled;
-            DhcpReleaseIpItem!.Enabled = enableActions && _selected is not null && _selected.IsDhcpEnabled;
+            DhcpRenewIpItem!.Enabled = enableActions && _selected?.IsDhcpEnabled == true;
+            DhcpReleaseIpItem!.Enabled = enableActions && _selected?.IsDhcpEnabled == true;
             DeleteItem!.Enabled = enableActions;
             ToggleAdapterEnabledItem!.Enabled = enableActions;
-            if (_presetApplyButton is not null)
-            {
-                _presetApplyButton.Enabled = enableActions;
-            }
+            _presetApplyButton?.Enabled = enableActions;
             ToggleAdapterEnabledItem.Text = !hasSelection || ConnectionsGrid?.SelectedObject is not NetworkConnection selectedConnection || selectedConnection.Enabled ? Resources.ToggleDisableAdapter : Resources.ToggleEnableAdapter;
         }
 
@@ -2117,7 +2127,7 @@ namespace Dzmac.Forms
             var shouldEnable = !connection.Enabled;
             var selectedAdapterName = connection.Name;
             var targetState = shouldEnable ? "enable" : "disable";
-            Diagnostics.Info("adapter_toggle_requested", ("adapter", selectedAdapterName), ("targetState", targetState));
+            Diagnostics.Info("adapter_toggle_requested", (adapterLogSource, selectedAdapterName), (targetStateLogSource, targetState));
 
             var approvalResult = MessageBox.Show(
                 $"Are you sure you want to {targetState} '{selectedAdapterName}'?",
@@ -2128,13 +2138,13 @@ namespace Dzmac.Forms
             if (approvalResult != DialogResult.Yes)
             {
                 MainStatusBar!.Text = $"Adapter {targetState} canceled for {selectedAdapterName}.";
-                Diagnostics.Info("adapter_toggle_cancelled", ("adapter", selectedAdapterName), ("targetState", targetState));
+                Diagnostics.Info("adapter_toggle_cancelled", (adapterLogSource, selectedAdapterName), (targetStateLogSource, targetState));
                 return;
             }
 
             MainStatusBar!.Text = $"{(shouldEnable ? "Enabling" : "Disabling")} {selectedAdapterName}...";
 
-            var operationResult = await Task.Run(() => connection.TrySetEnabled(shouldEnable));
+            var operationResult = await Task.Run(() => connection.TrySetEnabled(shouldEnable), _refreshCancellation!.Token);
             if (IsDisposed || Disposing)
             {
                 return;
@@ -2142,8 +2152,8 @@ namespace Dzmac.Forms
 
             if (operationResult.IsSuccess)
             {
-                MainStatusBar!.Text = $"{(shouldEnable ? "Enabled" : "Disabled")} {selectedAdapterName}.";
-                Diagnostics.Info("adapter_toggle_succeeded", ("adapter", selectedAdapterName), ("targetState", targetState));
+                MainStatusBar.Text = $"{(shouldEnable ? "Enabled" : "Disabled")} {selectedAdapterName}.";
+                Diagnostics.Info("adapter_toggle_succeeded", (adapterLogSource, selectedAdapterName), (targetStateLogSource, targetState));
                 if (!_isRefreshing && _gridBindingValid)
                 {
                     _selected = ConnectionsGrid!.SelectedObject as NetworkConnection;
@@ -2158,8 +2168,8 @@ namespace Dzmac.Forms
             Diagnostics.Warning(
                 "adapter_toggle_failed",
                 operationResult.Message,
-                ("adapter", selectedAdapterName),
-                ("targetState", targetState),
+                (adapterLogSource, selectedAdapterName),
+                (targetStateLogSource, targetState),
                 ("operationCode", operationResult.Code.ToString()));
             _ = MessageBox.Show(
                 $"{operationResult.Message} (Code: {operationResult.Code})",

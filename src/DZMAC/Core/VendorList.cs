@@ -19,12 +19,15 @@ namespace Dzmac.Core
     {
         private const string DatabaseFileName = "oui.csv";
 
-        private static readonly Regex OuiPattern = new Regex("^[0-9A-F]{6}$");
+        private static readonly Regex OuiPattern = new Regex("^[0-9A-F]{6}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
         private readonly string _csvPath;
         private readonly object _sync = new object();
         private readonly object _refreshSync = new object();
+#pragma warning disable S2245, SEC0115 // Insecure Random Number Generator
         private readonly Random _random = new Random();
+#pragma warning restore SEC0115 // Insecure Random Number Generator
+#pragma warning restore S2245
         private CancellationTokenSource? _refreshCancellation;
         private List<Vendor>? _records;
         private bool _disposedValue;
@@ -87,7 +90,7 @@ namespace Dzmac.Core
         }
 
         // This wrapper intentionally uses Task.Run() to avoid SynchronizationContext deadlocks on UI threads.
-        public void Refresh() => Task.Run(() => RefreshAsync(CancellationToken.None)).GetAwaiter().GetResult();
+        public void Refresh() => Task.Run(() => RefreshAsync(CancellationToken.None), CancellationToken.None).GetAwaiter().GetResult();
 
         public Task RefreshAsync(CancellationToken cancellationToken)
         {
@@ -186,16 +189,16 @@ namespace Dzmac.Core
             var records = Records;
             if (index < 0 || index >= records.Count)
             {
+#pragma warning disable S112
                 throw new IndexOutOfRangeException();
+#pragma warning restore S112
             }
 
             return records[index];
         }
 
-        private List<Vendor> Records
-        {
-            get
-            {
+        private List<Vendor> Records {
+            get {
                 lock (_sync)
                 {
                     return _records ??= Load(_csvPath);
@@ -257,11 +260,9 @@ namespace Dzmac.Core
             }
 
             var sanitized = vendor.Replace("\r", string.Empty).Replace("\n", " ").Trim();
-            sanitized = new string(sanitized
-                .Where(c => !char.IsControl(c) || c == '\t')
-                .Where(c => c != '\uFFFD')
+            return new string(sanitized
+                .Where(c => (!char.IsControl(c) || c == '\t') && c != '\uFFFD')
                 .ToArray());
-            return sanitized;
         }
 
         // ── CSV persistence ──────────────────────────────────────────────────────
@@ -404,7 +405,9 @@ namespace Dzmac.Core
             }
             catch (DecoderFallbackException)
             {
+#pragma warning disable SEC0116 // Path Tampering Unvalidated File Path
                 return File.ReadAllLines(csvPath, Encoding.Default);
+#pragma warning restore SEC0116 // Path Tampering Unvalidated File Path
             }
         }
 
@@ -487,7 +490,7 @@ namespace Dzmac.Core
             return fullPath;
         }
 
-        private static string? FirstNonEmpty(params string?[] values)
+        private static string? FirstNonEmpty(params ReadOnlySpan<string?> values)
         {
             foreach (var value in values)
             {
@@ -496,6 +499,7 @@ namespace Dzmac.Core
                     return value;
                 }
             }
+
             return null;
         }
 

@@ -99,10 +99,7 @@ namespace Dzmac.Tests
                 new Vendor("A1B2C3", "Vendor A")
             });
 
-            Assert.ThrowsException<IndexOutOfRangeException>(() =>
-            {
-                _ = vendorList[vendorList.Count + indexOffset];
-            });
+            Assert.ThrowsException<IndexOutOfRangeException>(() => _ = vendorList[vendorList.Count + indexOffset]);
         }
 
         [TestMethod]
@@ -332,10 +329,7 @@ namespace Dzmac.Tests
 
             using var vendorList = new VendorList(dbPath);
 
-            Assert.ThrowsException<ArgumentException>(() =>
-            {
-                _ = vendorList.TryGetValue(invalidOui, out _);
-            });
+            Assert.ThrowsException<ArgumentException>(() => _ = vendorList.TryGetValue(invalidOui, out _));
         }
 
         [TestMethod]

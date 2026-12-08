@@ -238,7 +238,7 @@ namespace Dzmac.Core.Presets
                 preset.CustomMac = string.Join("-", Enumerable.Range(0, 6).Select(i => normalizedMac.Substring(i * 2, 2).ToUpperInvariant()));
             }
 
-            if (preset.Ipv4 is null || !preset.Ipv4.Enabled)
+            if (preset.Ipv4?.Enabled != true)
             {
                 return;
             }
@@ -393,7 +393,7 @@ namespace Dzmac.Core.Presets
 
         private static void WriteIpv4(Stream stream, TpfIpv4Settings? ipv4)
         {
-            if (ipv4 is null || !ipv4.Enabled)
+            if (ipv4?.Enabled != true)
             {
                 WriteUInt16(stream, 0);
                 return;
@@ -491,7 +491,7 @@ namespace Dzmac.Core.Presets
                 }
             }
 
-            return plausible >= Math.Max(3, (chars * 3) / 4);
+            return plausible >= Math.Max(3, chars * 3 / 4);
         }
 
         private static string ReadUtf16String(byte[] bytes, ref int offset, bool required)
