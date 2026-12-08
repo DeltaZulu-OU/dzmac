@@ -13,11 +13,7 @@ namespace Dzmac.DTO
     internal class NetworkConnection : IDisposable
     {
         [OLVColumn("Enabled", CheckBoxes = true, IsEditable = false, DisplayIndex = 0)]
-        public bool Enabled
-        {
-            get => _enabled;
-            set => _ = TrySetEnabled(value);
-        }
+        public bool Enabled => _enabled;
 
         [OLVColumn("Network Connections", DisplayIndex = 1)]
         public string ConnectionName => Name;

@@ -93,6 +93,7 @@ namespace Dzmac.Tests
             CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4, 5 }, columns.Select(x => x.Column!.DisplayIndex).ToArray());
             Assert.IsTrue(columns[0].Column!.CheckBoxes);
             Assert.IsFalse(columns[0].Column!.IsEditable);
+            Assert.IsFalse(columns[0].Property.CanWrite);
         }
 
         [TestMethod]

@@ -56,6 +56,8 @@ namespace Dzmac.Forms
         private long _previousPerformanceTimestamp;
         private string? _performanceHistoryConfigId;
         private bool _isRefreshing;
+        private bool _adapterOperationActive;
+        private bool _refreshPending;
         private bool _gridBindingValid = true;
         private readonly List<NetworkConnection> _unreleasedConnections = new List<NetworkConnection>();
         private bool _isVendorListLoading;
@@ -151,7 +153,9 @@ namespace Dzmac.Forms
 
         private void AutoStartCheckBox_CheckedChanged(object sender, EventArgs e) => _reenableOnChange = AutoStartCheckBox!.Checked;
 
-        private async void ChangeMacButton_Click(object sender, EventArgs e)
+        private async void ChangeMacButton_Click(object sender, EventArgs e) => await RunAdapterOperationAsync(ChangeMacButton_ClickCore);
+
+        private async Task ChangeMacButton_ClickCore()
         {
             var selected = _selected;
             if (selected is null)
@@ -306,7 +310,9 @@ namespace Dzmac.Forms
             _ = RefreshConnectionsBackground();
         }
 
-        private async void DhcpReleaseIpItem_Click(object sender, EventArgs e)
+        private async void DhcpReleaseIpItem_Click(object sender, EventArgs e) => await RunAdapterOperationAsync(DhcpReleaseIpItem_ClickCore);
+
+        private async Task DhcpReleaseIpItem_ClickCore()
         {
             if (_selected is null)
             {
@@ -323,7 +329,9 @@ namespace Dzmac.Forms
                 action: () => _adminService.ReleaseDhcpLease(selectedDetail.Adapter));
         }
 
-        private async void DhcpRenewIpItem_Click(object sender, EventArgs e)
+        private async void DhcpRenewIpItem_Click(object sender, EventArgs e) => await RunAdapterOperationAsync(DhcpRenewIpItem_ClickCore);
+
+        private async Task DhcpRenewIpItem_ClickCore()
         {
             if (_selected is null)
             {
@@ -488,6 +496,12 @@ namespace Dzmac.Forms
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
+            if (_adapterOperationActive && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                return;
+            }
+
             _refreshCancellation?.Cancel();
             _refreshCancellation?.Dispose();
             _vendorRefreshCancellation?.Cancel();
@@ -496,7 +510,6 @@ namespace Dzmac.Forms
             _performanceTimer.Dispose();
             _loadingProgressTimer?.Stop();
             _loadingProgressTimer?.Dispose();
-            _selected?.Dispose();
             DisposeConnections(NetworkConnections);
             DisposeConnections(_unreleasedConnections);
             _connectionDetailsTooltip?.Dispose();
@@ -701,7 +714,9 @@ namespace Dzmac.Forms
 
         private async void VendorComboBox_SelectedIndexChanged(object sender, EventArgs e) => await TryLoadNextVendorBatchIfNeededAsync();
 
-        private async void RestoreMacButton_Click(object sender, EventArgs e)
+        private async void RestoreMacButton_Click(object sender, EventArgs e) => await RunAdapterOperationAsync(RestoreMacButton_ClickCore);
+
+        private async Task RestoreMacButton_ClickCore()
         {
             if (_selected is null)
             {
@@ -807,7 +822,9 @@ namespace Dzmac.Forms
             await RefreshConnectionsBackground();
         }
 
-        private async void ToggleAdapterEnabledItem_Click(object sender, EventArgs e)
+        private async void ToggleAdapterEnabledItem_Click(object sender, EventArgs e) => await RunAdapterOperationAsync(ToggleAdapterEnabledItem_ClickCore);
+
+        private async Task ToggleAdapterEnabledItem_ClickCore()
         {
             if (ConnectionsGrid?.SelectedObject is not NetworkConnection selectedConnection)
             {
@@ -1090,7 +1107,9 @@ namespace Dzmac.Forms
             BindPresetList();
         }
 
-        private async void PresetApplyButton_Click(object sender, EventArgs e)
+        private async void PresetApplyButton_Click(object sender, EventArgs e) => await RunAdapterOperationAsync(PresetApplyButton_ClickCore);
+
+        private async Task PresetApplyButton_ClickCore()
         {
             var selectedPreset = GetSelectedPreset();
             var selectedConnection = _selected;
@@ -1741,8 +1760,45 @@ namespace Dzmac.Forms
             Ipv6AddressListView.EndUpdate();
         }
 
+        private async Task RunAdapterOperationAsync(Func<Task> operation)
+        {
+            if (_adapterOperationActive || _isRefreshing || !_gridBindingValid)
+            {
+                return;
+            }
+
+            _adapterOperationActive = true;
+            try
+            {
+                UpdateSelectionState();
+                await operation();
+            }
+            finally
+            {
+                _adapterOperationActive = false;
+                if (!IsDisposed && !Disposing)
+                {
+                    if (_refreshPending)
+                    {
+                        _refreshPending = false;
+                        await RefreshConnectionsBackground();
+                    }
+                    else
+                    {
+                        UpdateSelectionState();
+                    }
+                }
+            }
+        }
+
         private async Task RefreshConnectionsBackground(bool clearListWhileLoading = false)
         {
+            if (_adapterOperationActive)
+            {
+                _refreshPending = true;
+                return;
+            }
+
             if (_isRefreshing)
             {
                 return;
@@ -1798,7 +1854,6 @@ namespace Dzmac.Forms
                     ReplaceConnections(updatedConnections, retainedDisabledConnections, selectedConfigId);
                     ConnectionsGrid.AutoResizeColumns();
                     RestoreSelection(selectedConfigId);
-                    BindSelection();
                     MainStatusBar!.Text = $"Loaded {NetworkConnections.Count} adapters.";
                 });
             }
@@ -2008,8 +2063,10 @@ namespace Dzmac.Forms
         private void UpdateSelectionState()
         {
             var hasSelection = _selected is not null;
-            var enableActions = hasSelection && !_isRefreshing && _gridBindingValid && ReferenceEquals(_selected, ConnectionsGrid?.SelectedObject);
+            var enableActions = hasSelection && !_isRefreshing && !_adapterOperationActive && _gridBindingValid && ReferenceEquals(_selected, ConnectionsGrid?.SelectedObject);
 
+            RefreshItem!.Enabled = !_isRefreshing && !_adapterOperationActive;
+            ShowAllAdaptersItem!.Enabled = !_isRefreshing && !_adapterOperationActive;
             ChangeMacButton!.Enabled = enableActions;
             RestoreMacButton!.Enabled = enableActions;
             RandomMacButton!.Enabled = enableActions && _isVendorListReady;
