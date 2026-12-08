@@ -105,7 +105,7 @@ jobs:
         uses: NuGet/setup-nuget@fd55a6f3b34392fa83fde1454582407d8c714123
 
       - name: Restore packages
-        run: nuget restore src/DZMAC.sln
+        run: msbuild src/DZMAC.sln /t:Restore /p:Configuration=Release /p:Platform="Any CPU" /p:PlatformTarget=${{ matrix.architecture }} /p:Prefer32Bit=false /m
 
       - name: Build solution (Release)
         run: msbuild src/DZMAC.sln /p:Configuration=Release /p:Platform="Any CPU" /p:PlatformTarget=${{ matrix.architecture }} /p:Prefer32Bit=false /m
@@ -117,12 +117,13 @@ jobs:
       - name: Run unit tests
         env:
           DZMAC_EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
-        run: dotnet test src/DZMAC.Tests/DZMAC.Tests.csproj --configuration Release --no-build -p:PlatformTarget=${{ matrix.architecture }} -p:Prefer32Bit=false --logger "trx;LogFileName=results.trx" --results-directory TestResults
+        run: dotnet test src/DZMAC.Tests/DZMAC.Tests.csproj --configuration Release --no-build -p:PlatformTarget=${{ matrix.architecture }} -p:Prefer32Bit=false -- --report-trx --report-trx-filename results.trx --results-directory "${{ github.workspace }}/TestResults"
 
       - name: Verify standalone executable and embedded grid dependency
         shell: pwsh
         run: |
-          $exe = Resolve-Path 'src/DZMAC/bin/Release/net481/dzmac.exe'
+          $exe = Get-ChildItem 'src/DZMAC/bin/Release/net481' -Filter dzmac.exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $exe) { throw 'Application executable not found.' }
           $isolated = Join-Path $env:RUNNER_TEMP 'dzmac-portable'
           New-Item -ItemType Directory -Path $isolated -Force | Out-Null
           Copy-Item $exe (Join-Path $isolated 'dzmac.exe')
