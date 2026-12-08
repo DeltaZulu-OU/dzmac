@@ -57,6 +57,8 @@ namespace Dzmac.Forms
         private long _previousPerformanceTimestamp;
         private string? _performanceHistoryConfigId;
         private bool _isRefreshing;
+        private bool _gridBindingValid = true;
+        private readonly List<NetworkConnection> _unreleasedConnections = new List<NetworkConnection>();
         private bool _isVendorListLoading;
         private bool _isVendorListReady;
         private bool _isVendorComboLoading;
@@ -214,7 +216,7 @@ namespace Dzmac.Forms
 
         private void ConnectionsGrid_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (_isRefreshing)
+            if (_isRefreshing || !_gridBindingValid)
             {
                 return;
             }
@@ -497,6 +499,7 @@ namespace Dzmac.Forms
             _loadingProgressTimer?.Dispose();
             _selected?.Dispose();
             DisposeConnections(NetworkConnections);
+            DisposeConnections(_unreleasedConnections);
             _connectionDetailsTooltip?.Dispose();
             _vm?.Dispose();
         }
@@ -1110,7 +1113,7 @@ namespace Dzmac.Forms
         {
             var selectedPreset = GetSelectedPreset();
             var selectedConnection = _selected;
-            if (selectedPreset is null || selectedConnection is null)
+            if (_isRefreshing || !_gridBindingValid || selectedPreset is null || selectedConnection is null)
             {
                 return;
             }
@@ -1811,19 +1814,7 @@ namespace Dzmac.Forms
                             .ToList();
                     }
 
-                    var previousConnections = NetworkConnections;
-                    ConnectionsGrid!.BeginUpdate();
-                    try
-                    {
-                        // Keep the previous models alive until the replacement has been bound.
-                        ConnectionsGrid.DataSource = updatedConnections;
-                        NetworkConnections = updatedConnections;
-                        DisposeConnections(previousConnections, new HashSet<NetworkConnection>(retainedDisabledConnections));
-                    }
-                    finally
-                    {
-                        ConnectionsGrid.EndUpdate();
-                    }
+                    ReplaceConnections(updatedConnections, retainedDisabledConnections, selectedConfigId);
                     ConnectionsGrid.AutoResizeColumns();
                     RestoreSelection(selectedConfigId);
                     BindSelection();
@@ -1852,6 +1843,15 @@ namespace Dzmac.Forms
                     RunOnUiThread(() => {
                         if (!IsDisposed)
                         {
+                            if (!_gridBindingValid)
+                            {
+                                _selected = null;
+                            }
+                            else
+                            {
+                                _selected = ConnectionsGrid!.SelectedObject as NetworkConnection;
+                            }
+                            BindSelection();
                             SetLoadingState(false, false);
                         }
                     });
@@ -1859,11 +1859,59 @@ namespace Dzmac.Forms
             }
         }
 
+        private void ReplaceConnections(List<NetworkConnection> replacement, List<NetworkConnection> retained, string? selectedConfigId)
+        {
+            var previous = NetworkConnections;
+            var grid = ConnectionsGrid!;
+            _gridBindingValid = false;
+            grid.BeginUpdate();
+            try
+            {
+                try
+                {
+                    grid.DataSource = replacement;
+                }
+                catch
+                {
+                    try
+                    {
+                        grid.DataSource = previous ?? new List<NetworkConnection>();
+                        _gridBindingValid = true;
+                        RestoreSelection(selectedConfigId);
+                    }
+                    finally
+                    {
+                        if (_gridBindingValid)
+                        {
+                            DisposeConnections(replacement, new HashSet<NetworkConnection>(retained));
+                        }
+                        else
+                        {
+                            // A partially bound source may still own references to these models.
+                            _unreleasedConnections.AddRange(replacement.Where(x => !retained.Contains(x)));
+                            _selected = null;
+                        }
+                    }
+                    throw;
+                }
+
+                NetworkConnections = replacement;
+                _gridBindingValid = true;
+                DisposeConnections(previous, new HashSet<NetworkConnection>(retained));
+                DisposeConnections(_unreleasedConnections);
+                _unreleasedConnections.Clear();
+            }
+            finally
+            {
+                grid.EndUpdate();
+            }
+        }
+
         private void SetLoadingState(bool isLoading, bool clearListWhileLoading)
         {
             _isRefreshing = isLoading;
             RefreshItem!.Enabled = !isLoading;
-            ConnectionsGrid!.Enabled = !isLoading;
+            ConnectionsGrid!.Enabled = !isLoading && _gridBindingValid;
             if (isLoading)
             {
                 _loadingPanel!.Visible = true;
@@ -1942,7 +1990,7 @@ namespace Dzmac.Forms
         private void UpdateSelectionState()
         {
             var hasSelection = _selected is not null;
-            var enableActions = hasSelection && !_isRefreshing;
+            var enableActions = hasSelection && !_isRefreshing && _gridBindingValid && ReferenceEquals(_selected, ConnectionsGrid?.SelectedObject);
 
             ChangeMacButton!.Enabled = enableActions;
             RestoreMacButton!.Enabled = enableActions;
@@ -1952,6 +2000,10 @@ namespace Dzmac.Forms
             DhcpReleaseIpItem!.Enabled = enableActions && _selected is not null && _selected.IsDhcpEnabled;
             DeleteItem!.Enabled = enableActions;
             ToggleAdapterEnabledItem!.Enabled = enableActions;
+            if (_presetApplyButton is not null)
+            {
+                _presetApplyButton.Enabled = enableActions;
+            }
             ToggleAdapterEnabledItem.Text = !hasSelection || ConnectionsGrid?.SelectedObject is not NetworkConnection selectedConnection || selectedConnection.Enabled ? Resources.ToggleDisableAdapter : Resources.ToggleEnableAdapter;
         }
 
@@ -1985,7 +2037,7 @@ namespace Dzmac.Forms
 
         private async Task ToggleAdapterEnabledAsync(NetworkConnection connection)
         {
-            if (_isRefreshing || connection is null)
+            if (_isRefreshing || !_gridBindingValid || connection is null)
             {
                 return;
             }
@@ -2020,7 +2072,7 @@ namespace Dzmac.Forms
             {
                 MainStatusBar!.Text = $"{(shouldEnable ? "Enabled" : "Disabled")} {selectedAdapterName}.";
                 Diagnostics.Info("adapter_toggle_succeeded", ("adapter", selectedAdapterName), ("targetState", targetState));
-                if (!_isRefreshing)
+                if (!_isRefreshing && _gridBindingValid)
                 {
                     _selected = ConnectionsGrid!.SelectedObject as NetworkConnection;
                     UpdateSelectionState();
