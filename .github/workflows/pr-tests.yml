@@ -119,6 +119,58 @@ jobs:
           DZMAC_EXPECTED_ARCHITECTURE: ${{ matrix.architecture }}
         run: dotnet test src/DZMAC.Tests/DZMAC.Tests.csproj --configuration Release --no-build -p:PlatformTarget=${{ matrix.architecture }} -p:Prefer32Bit=false --logger "trx;LogFileName=results.trx" --results-directory TestResults
 
+      - name: Verify standalone executable and embedded grid dependency
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path 'src/DZMAC/bin/Release/net481/dzmac.exe'
+          $isolated = Join-Path $env:RUNNER_TEMP 'dzmac-portable'
+          New-Item -ItemType Directory -Path $isolated -Force | Out-Null
+          Copy-Item $exe (Join-Path $isolated 'dzmac.exe')
+          $probe = Join-Path $isolated 'Probe.cs'
+          @'
+          using System;
+          using System.IO;
+          using System.Reflection;
+          using System.Runtime.CompilerServices;
+          using System.Windows.Forms;
+          class Probe
+          {
+              [STAThread]
+              static int Main(string[] args)
+              {
+                  var app = Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dzmac.exe"));
+                  RuntimeHelpers.RunModuleConstructor(app.ManifestModule.ModuleHandle);
+                  var gridType = app.GetType("Dzmac.Forms.MainForm", true)
+                      .GetField("ConnectionsGrid", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                      .FieldType;
+                  if (gridType.Assembly.GetName().Name != "ObjectListView")
+                      throw new Exception("Unexpected grid assembly: " + gridType.Assembly.FullName);
+                  if (!string.IsNullOrEmpty(gridType.Assembly.Location))
+                      throw new Exception("Grid assembly did not load from embedded bytes: " + gridType.Assembly.Location);
+                  using (var grid = (Control)Activator.CreateInstance(gridType))
+                  {
+                      var handle = grid.Handle;
+                      if (handle == IntPtr.Zero) throw new Exception("Grid handle not created.");
+                  }
+                  Console.WriteLine(gridType.Assembly.FullName);
+                  if (Environment.Is64BitProcess != (args[0] == "x64"))
+                      throw new Exception("Incorrect probe architecture.");
+                  return 0;
+              }
+          }
+          '@ | Set-Content $probe
+          $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $compiler /nologo /target:exe /platform:${{ matrix.architecture }} /r:System.Windows.Forms.dll /out:"$isolated\Probe.exe" $probe
+          if ($LASTEXITCODE -ne 0) { throw 'Probe compilation failed.' }
+          & "$isolated\Probe.exe" '${{ matrix.architecture }}'
+          if ($LASTEXITCODE -ne 0) { throw 'Embedded grid probe failed.' }
+          $process = Start-Process -FilePath "$isolated\dzmac.exe" -ArgumentList '-help' -WorkingDirectory $isolated -PassThru
+          if (-not $process.WaitForExit(30000)) {
+            $process.Kill()
+            throw 'Standalone help did not exit.'
+          }
+          if ($process.ExitCode -ne 0) { throw "Standalone help exited with $($process.ExitCode)." }
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
