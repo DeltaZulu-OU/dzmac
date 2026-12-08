@@ -56,8 +56,7 @@ namespace Dzmac.Forms
         private long _previousPerformanceTimestamp;
         private string? _performanceHistoryConfigId;
         private bool _isRefreshing;
-        private bool _adapterOperationActive;
-        private bool _refreshPending;
+        private readonly AdapterOperationGate _adapterOperations = new AdapterOperationGate();
         private bool _gridBindingValid = true;
         private readonly List<NetworkConnection> _unreleasedConnections = new List<NetworkConnection>();
         private bool _isVendorListLoading;
@@ -250,7 +249,8 @@ namespace Dzmac.Forms
                 return;
             }
 
-            var selectedAdapterName = _selected.Name;
+            var selected = _selected;
+            var selectedAdapterName = selected.Name;
             Diagnostics.Info("adapter_registry_delete_requested", ("adapter", selectedAdapterName));
             var confirmResult = MessageBox.Show(
                 $"Are you sure you want to delete '{selectedAdapterName}' from the registry?\n\nThis can make Windows reinstall the adapter after a reboot or hardware re-scan.",
@@ -266,7 +266,7 @@ namespace Dzmac.Forms
             }
 
             MainStatusBar!.Text = $"Deleting {selectedAdapterName} from registry...";
-            var result = _adminService.DeleteAdapterFromRegistry(_selected.Adapter);
+            var result = _adminService.DeleteAdapterFromRegistry(selected.Adapter);
             if (result.IsSuccess)
             {
                 MainStatusBar!.Text = $"Deleted {selectedAdapterName} from registry.";
@@ -496,7 +496,7 @@ namespace Dzmac.Forms
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
-            if (_adapterOperationActive && e.CloseReason == CloseReason.UserClosing)
+            if (_adapterOperations.IsActive && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
                 return;
@@ -732,6 +732,7 @@ namespace Dzmac.Forms
             ChangeMacButton!.Enabled = false;
             RestoreMacButton!.Enabled = false;
             MainStatusBar!.Text = $"Restoring original MAC address for {selected.Name}...";
+            var reenableOnChange = _reenableOnChange;
             await Task.Yield();
 
             try
@@ -742,7 +743,7 @@ namespace Dzmac.Forms
                     MainStatusBar.Text = $"Restored original MAC address for {selected.Name}.";
                     _ = MessageBox.Show(Resources.MacAddressRestoreSuccess, Resources.MacAddressRestore_Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-                    if (_reenableOnChange)
+                    if (reenableOnChange)
                     {
                         _ = await Task.Run(() => _adminService.SetAdapterEnabled(selected.Adapter, false));
                         _ = await Task.Run(() => _adminService.SetAdapterEnabled(selected.Adapter, true));
@@ -1128,6 +1129,7 @@ namespace Dzmac.Forms
                 return;
             }
 
+            selectedPreset = ClonePreset(selectedPreset);
             var progress = new Progress<string>(status => MainStatusBar!.Text = status);
             MainStatusBar!.Text = $"Applying preset '{selectedPreset.Name}' to '{selectedConnection.Name}'...";
             await Task.Yield();
@@ -1760,27 +1762,23 @@ namespace Dzmac.Forms
             Ipv6AddressListView.EndUpdate();
         }
 
-        private async Task RunAdapterOperationAsync(Func<Task> operation)
+        private Task RunAdapterOperationAsync(Func<Task> operation)
         {
-            if (_adapterOperationActive || _isRefreshing || !_gridBindingValid)
+            if (_isRefreshing || !_gridBindingValid)
             {
-                return;
+                return Task.CompletedTask;
             }
 
-            _adapterOperationActive = true;
-            try
+            return _adapterOperations.RunAsync(async () =>
             {
                 UpdateSelectionState();
                 await operation();
-            }
-            finally
+            }, async refreshPending =>
             {
-                _adapterOperationActive = false;
                 if (!IsDisposed && !Disposing)
                 {
-                    if (_refreshPending)
+                    if (refreshPending)
                     {
-                        _refreshPending = false;
                         await RefreshConnectionsBackground();
                     }
                     else
@@ -1788,14 +1786,13 @@ namespace Dzmac.Forms
                         UpdateSelectionState();
                     }
                 }
-            }
+            });
         }
 
         private async Task RefreshConnectionsBackground(bool clearListWhileLoading = false)
         {
-            if (_adapterOperationActive)
+            if (_adapterOperations.DeferRefresh())
             {
-                _refreshPending = true;
                 return;
             }
 
@@ -2063,10 +2060,10 @@ namespace Dzmac.Forms
         private void UpdateSelectionState()
         {
             var hasSelection = _selected is not null;
-            var enableActions = hasSelection && !_isRefreshing && !_adapterOperationActive && _gridBindingValid && ReferenceEquals(_selected, ConnectionsGrid?.SelectedObject);
+            var enableActions = hasSelection && !_isRefreshing && !_adapterOperations.IsActive && _gridBindingValid && ReferenceEquals(_selected, ConnectionsGrid?.SelectedObject);
 
-            RefreshItem!.Enabled = !_isRefreshing && !_adapterOperationActive;
-            ShowAllAdaptersItem!.Enabled = !_isRefreshing && !_adapterOperationActive;
+            RefreshItem!.Enabled = !_isRefreshing && !_adapterOperations.IsActive;
+            ShowAllAdaptersItem!.Enabled = !_isRefreshing && !_adapterOperations.IsActive;
             ChangeMacButton!.Enabled = enableActions;
             RestoreMacButton!.Enabled = enableActions;
             RandomMacButton!.Enabled = enableActions && _isVendorListReady;
