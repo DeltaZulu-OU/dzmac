@@ -7,6 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Dzmac.Tests
 {
     [TestClass]
+    [DoNotParallelize]
     public class AdapterAdminCommandExecutorTests
     {
         [TestMethod]
@@ -42,45 +43,65 @@ namespace Dzmac.Tests
         public async Task ExecuteAsync_ReturnsTimeout_WhenCommandExceedsTimeout()
         {
             var executor = new AdapterAdminCommandExecutor(new AdapterAdminPolicy(timeoutSeconds: 1, retryCount: 1));
-            var observedCancellation = false;
+            var observedCancellation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var command = new AdapterAdminCommand("test", "adapter", token =>
             {
-                for (var i = 0; i < 30; i++)
+                // Cancellation acknowledgement can occur after the executor returns.
+                var deadline = System.Diagnostics.Stopwatch.StartNew();
+                while (deadline.Elapsed < TimeSpan.FromSeconds(15))
                 {
                     if (token.IsCancellationRequested)
                     {
-                        observedCancellation = true;
+                        observedCancellation.TrySetResult(true);
                         token.ThrowIfCancellationRequested();
                     }
 
-                    Thread.Sleep(100);
+                    Thread.Sleep(20);
                 }
 
+                observedCancellation.TrySetResult(false);
                 return (true, "late");
             });
 
             var result = await executor.ExecuteAsync(command, CancellationToken.None);
 
             Assert.AreEqual(AdapterAdminResultCode.Timeout, result.Code);
-            Assert.IsTrue(observedCancellation);
+            var completed = await Task.WhenAny(observedCancellation.Task, Task.Delay(TimeSpan.FromSeconds(15)));
+            Assert.AreSame(observedCancellation.Task, completed, "Worker did not acknowledge cancellation.");
+            Assert.IsTrue(await observedCancellation.Task, "Worker completed without observing cancellation.");
         }
 
         [TestMethod]
         public async Task ExecuteAsync_ReturnsPromptly_WhenCommandIgnoresCancellation()
         {
             var executor = new AdapterAdminCommandExecutor(new AdapterAdminPolicy(timeoutSeconds: 1, retryCount: 1));
+            var releaseWorker = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var workerCompleted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var command = new AdapterAdminCommand("test", "adapter", _ =>
             {
-                Thread.Sleep(5000);
-                return (true, "late");
+                try
+                {
+                    releaseWorker.Task.GetAwaiter().GetResult();
+                    return (true, "late");
+                }
+                finally
+                {
+                    workerCompleted.TrySetResult(true);
+                }
             });
-            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
-            var result = await executor.ExecuteAsync(command, CancellationToken.None);
-
-            stopwatch.Stop();
-            Assert.AreEqual(AdapterAdminResultCode.Timeout, result.Code);
-            Assert.IsTrue(stopwatch.Elapsed.Seconds <= TimeSpan.FromSeconds(3).Seconds, $"Timeout took {stopwatch.Elapsed}.");
+            var execution = executor.ExecuteAsync(command, CancellationToken.None);
+            try
+            {
+                var completed = await Task.WhenAny(execution, Task.Delay(TimeSpan.FromSeconds(15)));
+                Assert.AreSame(execution, completed, "Executor did not return while the command was blocked.");
+                Assert.AreEqual(AdapterAdminResultCode.Timeout, (await execution).Code);
+                Assert.IsFalse(workerCompleted.Task.IsCompleted, "Executor waited for the blocked worker.");
+            }
+            finally
+            {
+                releaseWorker.TrySetResult(true);
+            }
         }
 
         [TestMethod]
